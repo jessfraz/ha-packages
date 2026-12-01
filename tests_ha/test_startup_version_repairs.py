@@ -27,6 +27,7 @@ async def test_failed_startup_version_repair_opens_in_native_repairs(
 ) -> None:
     backend.version = "0.0.1"
     backend.responses[("GET", "/v1/delivery-estimates")] = (404, b"{}", {})
+    hass.config.components.add("hassio")
     registry = er.async_get(hass)
     app = registry.async_get_or_create(
         "update", "hassio", "fixture_packages_version_latest"

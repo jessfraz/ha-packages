@@ -1,3 +1,7 @@
+## 0.8.15
+
+- Show the correct repair instructions when an app is managed outside Supervisor.
+
 ## 0.8.14
 
 - Track Better Trucks parcels through AfterShip without a Better Trucks shipper
