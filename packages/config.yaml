@@ -1,5 +1,5 @@
 name: Packages
-version: "0.8.16"
+version: "0.8.17"
 slug: packages
 description: A local shipment registry with a Home Assistant dashboard
 url: https://github.com/jessfraz/ha-packages
