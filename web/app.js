@@ -5,7 +5,7 @@ import { carrierLabel, carrierOptionLabel, providerNames, trackingLinks } from "
 import { installPickups } from "./pickups.js";
 import { installAmazonSettings } from "./amazon-settings.js";
 import { shell } from "./shell.js";
-import { setNotice } from "./app-kit.js";
+import { dismissOnBackdrop, setButtonBusy, setNotice } from "./app-kit.js";
 
 const byId = (id) => document.getElementById(id);
 const labels = {
@@ -756,7 +756,7 @@ function setAgentBusy(busy) {
   agentBusy = busy;
   byId("create-agent").disabled = busy;
   byId("agent-name").disabled = busy;
-  byId("refresh-agents").disabled = busy;
+  setButtonBusy(byId("refresh-agents"), busy);
   byId("agent-list").setAttribute("aria-busy", String(busy));
   for (const button of byId("agent-list").querySelectorAll("button")) {
     button.disabled = busy;
@@ -1462,23 +1462,7 @@ document.querySelectorAll("[data-close]").forEach((button) => {
   });
 });
 for (const [id, close] of [["detail", closeDetail], ["editor", closeEditor]]) {
-  const dialog = byId(id);
-  let pressedBackdrop = false;
-  const onBackdrop = (event) => {
-    const bounds = dialog.getBoundingClientRect();
-    return event.target === dialog &&
-      (event.clientX < bounds.left || event.clientX > bounds.right ||
-       event.clientY < bounds.top || event.clientY > bounds.bottom);
-  };
-  dialog.addEventListener("pointerdown", (event) => {
-    pressedBackdrop = onBackdrop(event);
-  });
-  dialog.addEventListener("pointercancel", () => { pressedBackdrop = false; });
-  dialog.addEventListener("click", (event) => {
-    // Releasing a drag outside or clicking the dialog's padding keeps it open.
-    const dismiss = pressedBackdrop && onBackdrop(event);
-    pressedBackdrop = false;
-    if (!dismiss) return;
+  dismissOnBackdrop(byId(id), () => {
     userNavigation();
     close();
   });
