@@ -8,7 +8,7 @@ description = "A local shipment registry for Home Assistant"
 repository = "https://github.com/jessfraz/ha-packages"
 
 [dependencies]
-ha-app-ui = { git = "https://github.com/jessfraz/ha-app-kit", tag = "v0.1.11" }
+ha-app-ui = { git = "https://github.com/jessfraz/ha-app-kit", tag = "v0.1.12" }
 anyhow = "1"
 base64 = "0.23"
 clap = { version = "4", features = ["derive", "env"] }
@@ -34,7 +34,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "syn
 uuid = { version = "1", features = ["serde", "v7"] }
 
 [dev-dependencies]
-ha-app-kit-ha = { git = "https://github.com/jessfraz/ha-app-kit", tag = "v0.1.11" }
+ha-app-kit-ha = { git = "https://github.com/jessfraz/ha-app-kit", tag = "v0.1.12" }
 tokio = { version = "1", features = ["test-util"] }
 tempfile = "3"
 expectorate = "1"
