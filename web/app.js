@@ -5,7 +5,7 @@ import { carrierLabel, carrierOptionLabel, providerNames, trackingLinks } from "
 import { installPickups } from "./pickups.js";
 import { installAmazonSettings } from "./amazon-settings.js";
 import { shell } from "./shell.js";
-import { dismissOnBackdrop, setButtonBusy, setNotice } from "./app-kit.js";
+import { createAppNavigation, dismissOnBackdrop, isPlainNavigationClick, setButtonBusy, setNotice } from "./app-kit.js";
 
 const byId = (id) => document.getElementById(id);
 const labels = {
@@ -46,8 +46,6 @@ let connected = false;
 let initialRoutePending = true;
 const homeAssistant = document.body.dataset.homeAssistant === "true";
 let connectionController = null;
-let homeAssistantPrefix = null;
-let homeAssistantPath = null;
 let listController = null;
 let refreshTimer = null;
 let showInstallation = false;
@@ -166,13 +164,75 @@ function shipmentBadges(shipment, className) {
   return badges;
 }
 
-// Fragments keep ingress paths intact and contain no credentials. Back/forward
-// restores the same filters, shipment and disclosures as a copied URL.
-function route() {
-  return new URLSearchParams(location.hash.slice(1));
+const routeViews = new Set([...byId("view").options].map(option => option.value));
+const shipmentRouteId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const choices = {
+  direction: new Set(["all", "inbound", "outbound"]), view: routeViews,
+  page: new Set(["pickups"]), edit: new Set(["new", "true"]),
+  section: new Set(["history", "correction", "activity", "source-details", "connection"]),
+  installation: new Set(["open", "closed"]), agents: new Set(["open", "closed"]),
+  amazon: new Set(["open", "closed", "connect"]),
+};
+let routeParams = new URLSearchParams();
+let writingRoute = false;
+
+function cleanRoute(input) {
+  const output = new URLSearchParams();
+  for (const [key, value] of input) {
+    if ((key === "shipment" && shipmentRouteId.test(value)) || (Object.hasOwn(choices, key) && choices[key].has(value))) output.set(key, value);
+  }
+  return output;
 }
 
-function writeRoute(changes, replace = false) {
+function formatRoute(params) {
+  return params.size ? `/packages/${encodeURIComponent(params.toString())}` : "/";
+}
+
+function parseRoute(path) {
+  if (path === "/") return new URLSearchParams();
+  if (!path.startsWith("/packages/") || path.length > 12000) return null;
+  try {
+    const input = new URLSearchParams(decodeURIComponent(path.slice("/packages/".length)));
+    const parsed = cleanRoute(input);
+    return parsed.size || input.has("q") ? parsed : null;
+  } catch { return null; }
+}
+
+function portableRoute(hash) {
+  return formatRoute(cleanRoute(new URLSearchParams(hash.slice(0, 4096))));
+}
+
+const navigation = createAppNavigation({
+  scope: "packages", legacyPanel: "/packages",
+  parse: parseRoute, format: formatRoute, fallback: () => new URLSearchParams(),
+  readLocal: (url) => portableRoute(url.hash.slice(1)),
+  readParent: (path) => {
+    const parsed = path.startsWith("/packages/") ? parseRoute(path) : null;
+    return parsed === null ? path : formatRoute(parsed);
+  },
+  writeLocal: (path, base) => {
+    const params = parseRoute(path);
+    return new URL(params?.size ? `#${params}` : "./", base);
+  },
+  render(params) {
+    routeParams = params;
+    if (!writingRoute && connected) return guarded(() => applyRoute())();
+  },
+  onHostChange: updateNavigation,
+});
+
+function route() { return new URLSearchParams(routeParams); }
+
+function hasLegacySearch() {
+  if (!navigation.prefix) return new URLSearchParams(location.hash.slice(1)).has("q");
+  const prefix = navigation.prefix + "/packages/";
+  const path = window.parent.location.pathname;
+  if (!path.startsWith(prefix)) return false;
+  try { return new URLSearchParams(decodeURIComponent(path.slice(prefix.length))).has("q"); }
+  catch { return false; }
+}
+
+function writeRoute(changes, replace = false, dismiss = false) {
   if (applyingRoute) return;
   const params = route();
   for (const [key, value] of Object.entries(changes)) {
@@ -181,16 +241,11 @@ function writeRoute(changes, replace = false) {
   }
   if (!params.has("direction")) params.set("direction", activeDirection);
   if (!params.has("view")) params.set("view", byId("view").value);
-  const hash = params.toString();
-  if (hash === location.hash.slice(1)) return;
-  history[replace || homeAssistantPrefix ? "replaceState" : "pushState"](null, "", hash ? `#${hash}` : location.pathname + location.search);
-  if (homeAssistantPrefix) {
-    const path = hash ? `/packages/${encodeURIComponent(hash)}` : "/";
-    if (path !== homeAssistantPath) {
-      homeAssistantPath = path;
-      window.parent.postMessage({ type: "home-assistant/navigate", path: homeAssistantPrefix + path, options: { replace } }, location.origin);
-    }
-  }
+  writingRoute = true;
+  try {
+    if (dismiss) return navigation.backTo(cleanRoute(params));
+    return navigation.go(cleanRoute(params), { replace });
+  } finally { writingRoute = false; }
 }
 
 function userNavigation() {
@@ -201,11 +256,15 @@ function userNavigation() {
 
 function saveListRoute() {
   userNavigation();
-  writeRoute({ page: null, direction: activeDirection, view: byId("view").value, q: appliedSearch });
+  writeRoute({ page: null, direction: activeDirection, view: byId("view").value });
 }
 
 function updateNavigation() {
-  for (const button of byId("directions").querySelectorAll("button")) {
+  document.querySelector(".wordmark").href = navigation.url(new URLSearchParams({ direction: "inbound", view: "active" }));
+  for (const button of byId("directions").querySelectorAll("a")) {
+    const params = new URLSearchParams({ direction: button.dataset.direction ?? activeDirection, view: byId("view").value });
+    if (button.id === "show-pickups") params.set("page", "pickups");
+    button.href = navigation.url(params);
     const current = activePage === "pickups" ? button.id === "show-pickups"
       : button.dataset.direction === activeDirection;
     if (current) button.setAttribute("aria-current", "page");
@@ -232,8 +291,8 @@ async function applyRoute(initial = false) {
     : ["inbound", "outbound"].includes(params.get("direction")) ? params.get("direction") : "all";
   const requestedView = params.get("view") || "active";
   const view = [...byId("view").options].some(option => option.value === requestedView) ? requestedView : "active";
-  if (params.size === 0) writeRoute({ direction, view }, true);
-  const search = params.get("q") || "";
+  if (params.size === 0 || hasLegacySearch()) writeRoute({ direction, view }, true);
+  const search = appliedSearch;
   const changed = direction !== activeDirection || view !== byId("view").value || search !== appliedSearch;
   activeDirection = direction;
   byId("view").value = view;
@@ -268,7 +327,15 @@ async function applyRoute(initial = false) {
       if (selected?.id !== id || !byId("detail").open) {
         if (!(byId("editor").open && editing?.id === id && edit === "true")) {
           closeEditor();
-          await show(id);
+          try { await show(id); }
+          catch (error) {
+            if (generation !== routeGeneration || ![403, 404, 410].includes(error.status)) throw error;
+            applyingRoute = false;
+            writeRoute({ shipment: null, edit: null, section: null }, true);
+            closeDetail(false);
+            notice("That package is no longer available.", true);
+            return;
+          }
         }
       }
       if (generation !== routeGeneration) return;
@@ -983,7 +1050,7 @@ function scheduleRefresh() {
 }
 
 function closeDetail(updateUrl = true) {
-  if (updateUrl) writeRoute({ shipment: null, edit: null, section: null });
+  if (updateUrl) writeRoute({ shipment: null, edit: null, section: null }, false, true);
   detailGeneration += 1;
   selected = null;
   eventsPage = null;
@@ -993,7 +1060,7 @@ function closeDetail(updateUrl = true) {
 
 function closeEditor(updateUrl = true) {
   const reopen = updateUrl && !applyingRoute ? editing?.id : null;
-  if (updateUrl) writeRoute({ edit: null });
+  if (updateUrl) writeRoute({ edit: null }, false, true);
   editorGeneration += 1;
   editing = null;
   createKey = null;
@@ -1574,51 +1641,34 @@ for (const [id, key] of [["installation", "installation"], ["agent-access", "age
   });
 }
 
-for (const button of byId("directions").querySelectorAll("[data-direction]")) {
-  button.addEventListener("click", guarded(() => {
-    activeDirection = button.dataset.direction;
-    saveListRoute();
-    selectPage("packages");
-    return load();
-  }));
+for (const link of byId("directions").querySelectorAll("a")) {
+  link.addEventListener("click", (event) => {
+    if (!isPlainNavigationClick(event) || (link.id === "show-pickups" && !pickups.available())) return;
+    event.preventDefault();
+    userNavigation();
+    if (link.id === "show-pickups") {
+      closeEditor(false);
+      closeDetail(false);
+      writeRoute({ page: "pickups", shipment: null, edit: null, section: null });
+      void guarded(() => selectPage("pickups"))();
+    } else {
+      activeDirection = link.dataset.direction;
+      saveListRoute();
+      selectPage("packages");
+      void guarded(() => load())();
+    }
+  });
 }
-byId("show-pickups").addEventListener("click", guarded(() => {
-  if (!pickups.available()) return;
-  userNavigation();
-  closeEditor(false);
-  closeDetail(false);
-  writeRoute({ page: "pickups", shipment: null, edit: null, section: null });
-  return selectPage("pickups");
-}));
-window.addEventListener("hashchange", guarded(() => applyRoute()));
-
-window.addEventListener("message", guarded(async event => {
-  if (window.parent === window || event.source !== window.parent || event.origin !== location.origin) return;
-  const data = event.data;
-  if (!data || typeof data !== "object" || data.type !== "home-assistant/properties") return;
-  const parentRoute = data.route;
-  if (!parentRoute || typeof parentRoute.prefix !== "string" || typeof parentRoute.path !== "string") return;
-  if (!parentRoute.prefix.startsWith("/") || parentRoute.prefix.startsWith("//") ||
-      /[?#]/.test(parentRoute.prefix) || parentRoute.prefix.length > 500 || parentRoute.path.length > 12000) return;
-  homeAssistantPrefix = parentRoute.prefix.replace(/\/$/, "");
-  homeAssistantPath = parentRoute.path;
-  let hash = "";
-  if (parentRoute.path.startsWith("/packages/")) {
-    try { hash = decodeURIComponent(parentRoute.path.slice("/packages/".length)); }
-    catch { return; }
-    if (hash.length > 4096) return;
-  } else if (parentRoute.path !== "/" && parentRoute.path !== "") return;
-  if (hash === location.hash.slice(1)) return;
-  history.replaceState(null, "", hash ? `#${hash}` : location.pathname + location.search);
-  if (connected) await applyRoute();
-}));
-if (window.parent !== window)
-  window.parent.postMessage({ type: "home-assistant/subscribe-properties" }, location.origin);
+document.querySelector(".wordmark").addEventListener("click", (event) => {
+  if (!isPlainNavigationClick(event)) return;
+  event.preventDefault();
+  navigation.go(new URLSearchParams({ direction: "inbound", view: "active" }));
+});
+updateNavigation();
+navigation.start();
 window.addEventListener("pagehide", () => {
   connectionController?.abort();
   clearTimeout(refreshTimer);
-  if (window.parent !== window)
-    window.parent.postMessage({ type: "home-assistant/unsubscribe-properties" }, location.origin);
 });
 window.addEventListener("pageshow", event => {
   if (!event.persisted) return;

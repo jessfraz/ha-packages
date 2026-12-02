@@ -786,11 +786,11 @@ dialog {
 }
 
 .direction-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 20px; }
-.direction-tabs button { border-color: transparent; padding: 7px 12px; background: transparent; color: var(--muted); }
+.direction-tabs a { display: inline-flex; align-items: center; min-height: 44px; border: 1px solid transparent; border-radius: var(--control-radius); text-decoration: none; border-color: transparent; padding: 7px 12px; background: transparent; color: var(--muted); }
 @media (hover: hover) and (pointer: fine) {
-  .direction-tabs button:not(:disabled):not([aria-current="page"]):hover { background: var(--soft); color: inherit; }
+  .direction-tabs a:not(:disabled):not([aria-current="page"]):hover { background: var(--soft); color: inherit; }
 }
-.direction-tabs button[aria-current="page"] { border-color: var(--line); background: var(--paper); color: inherit; }
+.direction-tabs a[aria-current="page"] { border-color: var(--line); background: var(--paper); color: inherit; }
 .direction-inbound { background: #d5eee9; color: #155d50; }
 .direction-outbound { background: #f5dce9; color: #852b58; }
 .registration-pending { background: var(--neutral-fill); color: var(--neutral-ink); }

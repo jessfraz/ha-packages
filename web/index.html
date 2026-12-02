@@ -46,10 +46,10 @@
         ><button>Connect</button>
       </form>
       <nav id="directions" class="direction-tabs" aria-label="Packages" hidden>
-        <button type="button" data-direction="all">All</button>
-        <button type="button" data-direction="inbound" aria-current="page">Inbound</button>
-        <button type="button" data-direction="outbound">Outbound</button>
-        <button id="show-pickups" type="button" hidden>Pickups</button>
+        <a href="#direction=all" data-direction="all">All</a>
+        <a href="#direction=inbound" data-direction="inbound" aria-current="page">Inbound</a>
+        <a href="#direction=outbound" data-direction="outbound">Outbound</a>
+        <a id="show-pickups" href="#page=pickups" hidden>Pickups</a>
       </nav>
       <section id="dashboard" hidden>
         <div id="summary" class="summary" aria-label="Package summary"></div>
