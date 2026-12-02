@@ -51,6 +51,31 @@ test("standalone calendar opens the configured service and exact shipment hash",
   assert.deepEqual(destinations, [`https://packages.example:8443/#shipment=${ID}`]);
 });
 
+test("the installed navigator pushes a local shipment and lets HA render it", t => {
+  const calendar = new CalendarElement();
+  const from = "/calendar?view=week#today";
+  const destination = `/packages/packages/shipment%3D${ID}`;
+  calendar.location = new URL(from, "https://home.example");
+  const history = [];
+  calendar.history = { pushState: (state, title, path) => history.push({ state, path }) };
+  const messages = [];
+  calendar.addEventListener("location-changed", event => messages.push(event.detail));
+  t.after(installCalendarNavigation(calendar));
+  calendar.open();
+  assert.deepEqual(history, [{ state: { from: "/calendar" }, path: destination }]);
+  assert.deepEqual(messages, [{ replace: false }]);
+});
+
+test("the installed navigator follows an explicitly configured standalone URL", t => {
+  const calendar = new CalendarElement();
+  const destinations = [];
+  calendar.location = { assign: url => destinations.push(url) };
+  calendar.hass.states[CALENDAR].attributes.packages_app_url = "https://packages.example:8443/";
+  t.after(installCalendarNavigation(calendar));
+  calendar.open();
+  assert.deepEqual(destinations, [`https://packages.example:8443/#shipment=${ID}`]);
+});
+
 test("other calendars, dialogs and malformed event identities retain native behavior", t => {
   const calendar = new CalendarElement();
   t.after(installCalendarNavigation(calendar, () => assert.fail("Unexpected navigation")));

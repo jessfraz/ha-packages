@@ -30,7 +30,18 @@ function shipmentDestination(event) {
   }
 }
 
-export function installCalendarNavigation(target, navigate) {
+function openShipment(target, destination) {
+  if (!destination.startsWith(PANEL)) {
+    target.location.assign(destination);
+    return;
+  }
+  target.history.pushState({ from: target.location.pathname }, "", destination);
+  target.dispatchEvent(new CustomEvent("location-changed", {
+    bubbles: true, composed: true, detail: { replace: false },
+  }));
+}
+
+export function installCalendarNavigation(target, navigate = url => openShipment(target, url)) {
   // Extra modules can be reloaded under a new versioned URL in a live page.
   // Retire the previous module's listeners before taking ownership of clicks.
   target.dispatchEvent(new Event(INSTALL_EVENT));
@@ -38,18 +49,27 @@ export function installCalendarNavigation(target, navigate) {
   target.addEventListener(INSTALL_EVENT, () => controller.abort(), {
     signal: controller.signal,
   });
+  // HA opens its dialog synchronously inside the click handler, without passing
+  // the mouse event. Its eventPhase is nonzero only during that same dispatch.
+  const capture = { capture: true, signal: controller.signal };
+  let modifiedClick;
+  target.addEventListener("click", event => {
+    modifiedClick = event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      ? new WeakRef(event) : undefined;
+  }, capture);
   target.addEventListener("show-dialog", event => {
+    if (modifiedClick?.deref()?.eventPhase) return;
     const destination = shipmentDestination(event);
     if (destination === null) return;
     // Capture precedes HA's bubbling dialog manager and its history mutation.
     event.stopPropagation();
     navigate(destination);
-  }, { capture: true, signal: controller.signal });
+  }, capture);
   // Keep the listener across pagehide: a BFCache restore resumes this document.
   // Loaded/unloaded entity state is checked afresh on every click.
   return () => controller.abort();
 }
 
 if (typeof window !== "undefined") {
-  installCalendarNavigation(window, url => window.location.assign(url));
+  installCalendarNavigation(window);
 }
