@@ -30,7 +30,7 @@ const carrierProducts = {
   DoorDash: { brand: "doordash", note: "original tracking link" },
   SFExpress: { brand: "sfexpress", label: "SF Express" },
   SpeedX: { brand: "speedx", note: "AfterShip" },
-  SwiftX: { note: "AfterShip" },
+  SwiftX: { brand: "swiftx", note: "AfterShip" },
   BetterTrucks: { brand: "bettertrucks", label: "Better Trucks", note: "AfterShip" },
   Veho: { brand: "veho", note: "AfterShip" },
   Sway: { brand: "sway", label: "Sway / Returnmates", note: "AfterShip" },

@@ -8,9 +8,9 @@ const shipment = (carrier, provider = "aftership", tracking_url = null) => ({
 });
 
 test("a carrier brand does not invent a public tracking URL or color an unknown product", () => {
-  for (const [carrier, brand] of [["UspsShip", "usps"], ["UPSMailInnovations", "ups"], ["AmazonMcf", "amazon"], ["FedExCrossBorder", "fedex"], ["DHLPaket", "dhl"]])
+  for (const [carrier, brand] of [["UspsShip", "usps"], ["UPSMailInnovations", "ups"], ["AmazonMcf", "amazon"], ["FedExCrossBorder", "fedex"], ["DHLPaket", "dhl"], ["SwiftX", "swiftx"]])
     assert.equal(carrierPresentation(carrier).brand, brand);
-  for (const carrier of ["FedExCrossBorder", "DHLPaket", "UPSIparcel", "AmazonMws"])
+  for (const carrier of ["FedExCrossBorder", "DHLPaket", "UPSIparcel", "AmazonMws", "SwiftX"])
     assert.equal(carrierTrackingUrl({ carrier, number }), null);
   assert.equal(carrierPresentation("UPSUnknownProduct").brand, "neutral");
   assert.equal(carrierPresentation("UPSUnknownProduct").label, "UPSUnknownProduct");
