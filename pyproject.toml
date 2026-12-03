@@ -10,12 +10,12 @@ dependencies = []
 dev = [
   "aiohasupervisor==0.11.0",
   "gazetteer-matcher==1.2.0",
-  "hassil==3.12.1",
+  "hassil==3.13.0",
   "home-assistant-frontend==20261125.1",
-  "home-assistant-intents==2026.10.27",
-  "pytest-homeassistant==2026.11.2",
+  "home-assistant-intents==2026.11.25",
+  "pytest-homeassistant==2026.11.3",
   "ruff==0.17.6",
-  "ty==0.0.108",
+  "ty==0.0.114",
 ]
 
 [tool.pytest.ini_options]
