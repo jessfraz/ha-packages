@@ -1,3 +1,9 @@
+## 0.8.26
+
+- Show readable carrier names and brand colors across all 92 supported
+  tracking products and enabled pickup carriers. Future carriers get an
+  outlined label.
+
 ## 0.8.25
 
 - Put the merchant above the full product name and remove repeated merchant

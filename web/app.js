@@ -1,7 +1,7 @@
 import { waitForConnection } from "./connection.js?v=__HA_APP_ASSET_ID__";
 import { ApiError } from "./api-error.js?v=__HA_APP_ASSET_ID__";
 import { calendarDate, deliveryDescription } from "./dates.js?v=__HA_APP_ASSET_ID__";
-import { carrierLabel, carrierOptionLabel, carrierPresentation, providerNames, trackingLinks } from "./parcel-links.js?v=__HA_APP_ASSET_ID__";
+import { carrierLabel, carrierOptionLabel, createCarrierBadge, providerNames, trackingLinks } from "./parcel-links.js?v=__HA_APP_ASSET_ID__";
 import { installPickups } from "./pickups.js?v=__HA_APP_ASSET_ID__";
 import { installAmazonSettings } from "./amazon-settings.js?v=__HA_APP_ASSET_ID__";
 import { shell } from "./shell.js?v=__HA_APP_ASSET_ID__";
@@ -722,10 +722,7 @@ async function load(append = false) {
       const metadata = element("p", undefined, "shipment-meta");
       const {merchant, title} = shipmentHeading(shipment);
       if (merchant) metadata.append(element("span", merchant, "shipment-merchant"));
-      const carrier = carrierPresentation(shipment.tracking.carrier);
-      const carrierBadge = element("span", carrier.label, "kit-status-badge carrier-badge");
-      carrierBadge.dataset.brand = carrier.brand;
-      metadata.append(carrierBadge);
+      metadata.append(createCarrierBadge(shipment.tracking.carrier));
       const delivery = deliveryDescription(shipment, new Date(), deliveryTimeZone, view === "delivered_today");
       const date = element("p", delivery.summary, "shipment-date");
       date.classList.toggle("reported", delivery.reported);

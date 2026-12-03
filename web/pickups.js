@@ -1,8 +1,9 @@
 // Physical operations have their own explicit review and durable receipts.
 // No tracking-agent credential is sufficient to open this admin-only view.
 import { calendarDate, civilDay } from "./dates.js?v=__HA_APP_ASSET_ID__";
+import { carrierLabel, createCarrierBadge } from "./parcel-links.js?v=__HA_APP_ASSET_ID__";
 
-const carrierNames = { usps: "USPS", ups: "UPS", fedex: "FedEx" };
+const pickupCarrierIds = new Set(["usps", "ups", "fedex"]);
 const states = {
   pending: "Checking eligibility",
   dispatching: "Awaiting carrier confirmation",
@@ -41,11 +42,12 @@ function feeText(fee, carrier) {
   if (fee?.kind === "free") return "Free normal-route pickup";
   if (fee?.kind === "estimate")
     return `Estimated fee: ${fee.currency} ${fee.amount}. The carrier may assess a different charge.`;
-  return `Fee not quoted. ${carrierNames[carrier] || "The carrier"} may charge a pickup fee to your ${carrierNames[carrier] || "carrier"} shipping account. The amount is not known yet.`;
+  const name = pickupCarrierIds.has(carrier) ? carrierLabel(carrier) : null;
+  return `Fee not quoted. ${name || "The carrier"} may charge a pickup fee to your ${name || "carrier"} shipping account. The amount is not known yet.`;
 }
 function serviceLabel(service) {
   const [carrier, ...words] = service.split("_");
-  return [carrierNames[carrier] ?? carrier, ...words.map((word) => word.charAt(0).toUpperCase() + word.slice(1))].join(" ");
+  return [carrierLabel(carrier), ...words.map((word) => word.charAt(0).toUpperCase() + word.slice(1))].join(" ");
 }
 function reviewDate(date, timeZone) {
   const relative = calendarDate(date, new Date(), timeZone);
@@ -192,7 +194,7 @@ export function installPickups(
     const row = node("div", undefined, "pickup-address-row");
     const details = node("div");
     details.append(node("strong", site.details.name));
-    if (site.is_default) details.append(node("span", "Default", "pickup-carrier-badge"));
+    if (site.is_default) details.append(node("span", "Default", "pickup-default-badge"));
     details.append(node("p", addressText(site), "muted"));
     const actions = node("div", undefined, "actions");
     const edit = node("button", "Edit", "quiet");
@@ -214,13 +216,15 @@ export function installPickups(
     const carrierSelect = field(form, "carrier");
     const selectedCarrier = carrierSelect.value;
     const enabled = carriers.filter((carrier) => carrier.configured === true);
-    find("pickup-carrier-badges").replaceChildren(...enabled.map((carrier) =>
-      node("li", carrierNames[carrier.carrier], "pickup-carrier-badge"),
-    ));
+    find("pickup-carrier-badges").replaceChildren(...enabled.map(({carrier}) => {
+      const item = node("li");
+      item.append(createCarrierBadge(carrier));
+      return item;
+    }));
     carrierSelect.replaceChildren(node("option", "Detect from tracking"));
     carrierSelect.firstElementChild.value = "";
     for (const carrier of enabled) {
-      const option = node("option", carrierNames[carrier.carrier]);
+      const option = node("option", carrierLabel(carrier.carrier));
       option.value = carrier.carrier;
       carrierSelect.append(option);
     }
@@ -238,12 +242,12 @@ export function installPickups(
     select.value = [...select.options].some((option) => option.value === selectedService) ? selectedService : "";
     find("pickup-configuration").textContent = !enabled.length
       ? "Connect a carrier account before scheduling. Add developer credentials in the app’s private configuration."
-      : `Charges use your configured ${enabled.map((carrier) => carrierNames[carrier.carrier]).join(", ")} shipping ${enabled.length === 1 ? "account" : "accounts"}.`;
+      : `Charges use your configured ${enabled.map((carrier) => carrierLabel(carrier.carrier)).join(", ")} shipping ${enabled.length === 1 ? "account" : "accounts"}.`;
     setBusy(busy);
   }
   field(form, "carrier").addEventListener("change", fillCarriers);
   function updateCapabilities(status) {
-    const next = status.filter((carrier) => Object.hasOwn(carrierNames, carrier.carrier));
+    const next = status.filter((carrier) => pickupCarrierIds.has(carrier.carrier));
     const changed = JSON.stringify(carriers) !== JSON.stringify(next);
     carriers = next;
     if (capabilitiesKnown && changed) {
@@ -301,7 +305,7 @@ export function installPickups(
       const card = node("article", undefined, "pickup-card");
       const heading = node("div", undefined, "pickup-heading");
       heading.append(
-        node("h3", carrierNames[record.plan.carrier]),
+        node("h3", carrierLabel(record.plan.carrier)),
         node(
           "span",
           states[record.state] || "Unknown",
@@ -392,7 +396,7 @@ export function installPickups(
           cancelRecord = record;
           cancelKey = crypto.randomUUID();
           find("pickup-cancel-details").textContent =
-            `${carrierNames[record.plan.carrier]} · ${record.confirmation.pickup_date} · ${record.confirmation.number} · ${windowText(record.plan)} · ${record.plan.site.details.timezone} · ${addressText(record.plan.site)}`;
+            `${carrierLabel(record.plan.carrier)} · ${record.confirmation.pickup_date} · ${record.confirmation.number} · ${windowText(record.plan)} · ${record.plan.site.details.timezone} · ${addressText(record.plan.site)}`;
           find("pickup-cancel-error").textContent = "";
           find("pickup-cancel-dialog").showModal();
         });
@@ -756,7 +760,7 @@ export function installPickups(
             ["Parcels", `${p.parcels.map((piece) => `${piece.count} × ${serviceLabel(piece.service)}`).join(", ")} · ${(p.total_weight_hundredths / 100).toFixed(2)} lb total`],
             ["Fee", feeText(preview.offer.fee, p.carrier)],
           ]) facts.append(node("dt", label), node("dd", text));
-          details.append(node("h4", `${carrierNames[p.carrier]} · ${count} ${count === 1 ? "parcel" : "parcels"}`), facts);
+          details.append(node("h4", `${carrierLabel(p.carrier)} · ${count} ${count === 1 ? "parcel" : "parcels"}`), facts);
         }
         const paid = previews.some(
           (p) => p.offer.fee?.kind !== "free" || p.plan.carrier !== "usps",
@@ -904,7 +908,7 @@ export function installPickups(
     carrierStatus(carrier) {
       if (!access) return null;
       const status = carriers.find((status) => status.carrier === trackingCarriers[carrier]);
-      return status ? { name: carrierNames[status.carrier], configured: status.configured === true } : null;
+      return status ? { name: carrierLabel(status.carrier), configured: status.configured === true } : null;
     },
     refreshCapabilities,
     open,
