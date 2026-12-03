@@ -1,4 +1,4 @@
-import { mountAppShell } from "./app-kit.js";
+import { mountAppShell } from "./app-kit.js?v=__HA_KIT_ASSET_ID__";
 
 const header = document.querySelector(".app-header");
 const footer = document.getElementById("app-footer");

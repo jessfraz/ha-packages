@@ -1608,7 +1608,15 @@ fn static_response(
     content: impl Into<Body>,
     content_type: &'static str,
 ) -> Result<Response<Body>, HttpError> {
-    Response::builder().header("content-type",content_type).header("cache-control","no-store")
+    static_response_with_cache(content, content_type, "no-store")
+}
+
+fn static_response_with_cache(
+    content: impl Into<Body>,
+    content_type: &'static str,
+    cache_control: &'static str,
+) -> Result<Response<Body>, HttpError> {
+    Response::builder().header("content-type",content_type).header("cache-control", cache_control)
         .header("content-security-policy","default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'")
         .header("x-content-type-options","nosniff").body(content.into()).map_err(|error|HttpError::for_internal_error(error.to_string()))
 }
@@ -1627,7 +1635,7 @@ async fn index(request: RequestContext<Arc<Context>>) -> Result<Response<Body>, 
         })
         .collect();
     static_response(
-        include_str!("../web/index.html")
+        ha_app_ui::version_asset_links(include_str!("../web/index.html"))
             .replace("<!-- POSTAL_STATES -->", &states)
             .replace(
                 "data-home-assistant=\"false\"",
@@ -1654,25 +1662,33 @@ async fn connection_script(
 async fn script(request: RequestContext<Arc<Context>>) -> Result<Response<Body>, HttpError> {
     ingress_access(&request)?;
     static_response(
-        include_str!("../web/app.js"),
+        ha_app_ui::version_asset_links(include_str!("../web/app.js")),
         "text/javascript; charset=utf-8",
     )
 }
 #[endpoint {method=GET,path="/app-kit.js",tags=["web"]}]
 async fn kit_script(request: RequestContext<Arc<Context>>) -> Result<Response<Body>, HttpError> {
     ingress_access(&request)?;
-    static_response(ha_app_ui::SCRIPT, "text/javascript; charset=utf-8")
+    static_response_with_cache(
+        ha_app_ui::SCRIPT,
+        "text/javascript; charset=utf-8",
+        ha_app_ui::asset_cache_control(request.request.uri().query()),
+    )
 }
 #[endpoint {method=GET,path="/app-kit.css",tags=["web"]}]
 async fn kit_style(request: RequestContext<Arc<Context>>) -> Result<Response<Body>, HttpError> {
     ingress_access(&request)?;
-    static_response(ha_app_ui::STYLESHEET, "text/css; charset=utf-8")
+    static_response_with_cache(
+        ha_app_ui::STYLESHEET,
+        "text/css; charset=utf-8",
+        ha_app_ui::asset_cache_control(request.request.uri().query()),
+    )
 }
 #[endpoint {method=GET,path="/shell.js",tags=["web"]}]
 async fn shell_script(request: RequestContext<Arc<Context>>) -> Result<Response<Body>, HttpError> {
     ingress_access(&request)?;
     static_response(
-        include_str!("../web/shell.js"),
+        ha_app_ui::version_asset_links(include_str!("../web/shell.js")),
         "text/javascript; charset=utf-8",
     )
 }
