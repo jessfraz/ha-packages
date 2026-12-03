@@ -1,10 +1,10 @@
-import { waitForConnection } from "./connection.js";
-import { ApiError } from "./api-error.js";
-import { calendarDate, deliveryDescription } from "./dates.js";
-import { carrierLabel, carrierOptionLabel, providerNames, trackingLinks } from "./parcel-links.js";
-import { installPickups } from "./pickups.js";
-import { installAmazonSettings } from "./amazon-settings.js";
-import { shell } from "./shell.js";
+import { waitForConnection } from "./connection.js?v=__HA_APP_ASSET_ID__";
+import { ApiError } from "./api-error.js?v=__HA_APP_ASSET_ID__";
+import { calendarDate, deliveryDescription } from "./dates.js?v=__HA_APP_ASSET_ID__";
+import { carrierLabel, carrierOptionLabel, providerNames, trackingLinks } from "./parcel-links.js?v=__HA_APP_ASSET_ID__";
+import { installPickups } from "./pickups.js?v=__HA_APP_ASSET_ID__";
+import { installAmazonSettings } from "./amazon-settings.js?v=__HA_APP_ASSET_ID__";
+import { shell } from "./shell.js?v=__HA_APP_ASSET_ID__";
 import { createAppNavigation, createStatusFilterGroup, dismissOnBackdrop, isPlainNavigationClick, setButtonBusy, setNotice } from "./app-kit.js?v=__HA_KIT_ASSET_ID__";
 
 const byId = (id) => document.getElementById(id);
@@ -26,13 +26,14 @@ let token = "";
 let selected = null;
 let editing = null;
 let nextPage = null;
+let listScope = null;
+let loadedPages = 0;
 let eventsPage = null;
 let createKey = null;
 let submittedCreatePayload = null;
 let listGeneration = 0;
 let detailGeneration = 0;
 let editorGeneration = 0;
-let loadingMore = false;
 let loadingEvents = false;
 let savingEditor = false;
 let appliedSearch = "";
@@ -563,7 +564,10 @@ const shipmentFilters = createStatusFilterGroup(byId("summary"), {
 });
 
 async function load(append = false) {
-  if (append && (!nextPage || loadingMore)) return;
+  if (append && (!nextPage || listController)) return;
+  const more = byId("more");
+  const focusMore = append && document.activeElement === more;
+  let nextFocus;
   listController?.abort();
   const controller = new AbortController();
   listController = controller;
@@ -573,16 +577,16 @@ async function load(append = false) {
   const generation = append ? listGeneration : ++listGeneration;
   const view = byId("view").value;
   const search = appliedSearch;
+  const previousWindow = view === "delivered_today" ? shownDeliveryWindow : null;
+  if (!append && JSON.stringify([activeDirection, view, search, previousWindow]) !== listScope) {
+    nextPage = null;
+    more.hidden = true;
+  }
   const query = new URLSearchParams({ limit: "50" });
   if (append) {
-    loadingMore = true;
     byId("more").disabled = true;
     query.set("page_token", nextPage);
   } else {
-    nextPage = null;
-    loadingMore = false;
-    byId("more").hidden = true;
-    byId("more").disabled = false;
     if (activeDirection !== "all") query.set("direction", activeDirection);
     query.set("archived", String(view === "archived"));
     query.set("sort", ["delivered", "delivered_today"].includes(view) ? "delivered" : "expected");
@@ -615,16 +619,29 @@ async function load(append = false) {
       query.set("delivered_before", deliveryDay.delivered_before);
       query.set("delivered_on", deliveryDay.date);
     }
+    const scope = JSON.stringify([activeDirection, view, search, deliveryWindow]);
     const [summary, page, system] = await Promise.all([
       api(activeDirection === "all" ? "v1/summary" : `v1/summary?direction=${activeDirection}`, { signal: controller.signal }),
       view === "delivered_today" && !deliveryDay ? { items: [], next_page: null }
         : api(`v1/packages?${query}`, { signal: controller.signal }),
       systemRequest,
     ]);
+    let pages = append ? loadedPages + 1 : 1;
+    // Re-read each visible page with fresh cursors so changes in sort order
+    // cannot drop a still-visible shipment or keep a newly archived one.
+    while (!append && scope === listScope && pages < loadedPages && page.next_page) {
+      const cursor = new URLSearchParams({limit: "50", page_token: page.next_page});
+      const next = await api(`v1/packages?${cursor}`, {signal: controller.signal});
+      page.items.push(...next.items);
+      page.next_page = next.next_page;
+      pages++;
+    }
     // A search or archive-filter change owns its whole result, including any
     // pagination requests already in flight for the previous list.
     if (generation !== listGeneration) return;
     shownDeliveryWindow = deliveryWindow;
+    listScope = scope;
+    loadedPages = pages;
     byId("view-note").hidden = !deliveryDay;
     byId("view-note").textContent = deliveryDay
       ? `Delivered today, ${new Date(`${deliveryDay.date}T12:00:00Z`).toLocaleDateString([], { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" })} · ${deliveryDay.time_zone}`
@@ -642,9 +659,31 @@ async function load(append = false) {
     ], view);
 
     const list = byId("list");
-    if (!append) list.replaceChildren();
+    const focused = document.activeElement;
+    const ownedFocus = list.contains(focused);
+    const existing = new Map([...list.querySelectorAll("[data-shipment-id]")].map(row => [row.dataset.shipmentId, row]));
+    list.querySelector(".empty")?.remove();
+    const retained = new Set();
+    let position = append ? existing.size : 0;
     for (const shipment of page.items) {
-      const row = element("button", undefined, "shipment kit-status-row");
+      if (retained.has(shipment.id)) continue;
+      retained.add(shipment.id);
+      let row = existing.get(shipment.id);
+      if (!row) {
+        row = element("button", undefined, "shipment kit-status-row");
+        row.dataset.shipmentId = shipment.id;
+        nextFocus ??= row;
+        row.addEventListener("click", guarded(async () => {
+          userNavigation();
+          const connection = row.dataset.trackingIssue === "true";
+          const generation = await show(shipment.id, false, connection ? "connection" : null);
+          if (connection && currentDetail(shipment.id, generation)) {
+            byId("connection").open = true;
+            byId("connection").scrollIntoView({ block: "start" });
+          }
+        }));
+      }
+      row.dataset.trackingIssue = String(Boolean(shipment.sync.last_error));
       row.dataset.tone = shipmentTones[shipment.status] ?? "neutral";
       const copy = element("div");
       const description = [
@@ -658,20 +697,19 @@ async function load(append = false) {
       copy.append(element("p", `${carrierLabel(shipment.tracking.carrier)} · ${shipment.tracking.number}`, "shipment-tracking"));
       copy.append(element("p", deliveryDescription(shipment, new Date(), deliveryTimeZone, view === "delivered_today").summary, "shipment-date"));
       const badges = shipmentBadges(shipment, "shipment-badges");
-      row.append(copy, badges);
-      row.addEventListener(
-        "click",
-        guarded(async () => {
-          userNavigation();
-          const generation = await show(shipment.id, false, shipment.sync.last_error ? "connection" : null);
-          if (shipment.sync.last_error && currentDetail(shipment.id, generation)) {
-            byId("connection").open = true;
-            byId("connection").scrollIntoView({ block: "start" });
-          }
-        }),
-      );
-      list.append(row);
+      row.replaceChildren(copy, badges);
+      if (!append || !existing.has(shipment.id)) {
+        const current = list.children.item(position++);
+        if (row !== current) list.insertBefore(row, current);
+      }
     }
+    if (!append) {
+      for (const [id, row] of existing) {
+        if (!retained.has(id)) row.remove();
+      }
+    }
+    if (ownedFocus && document.activeElement !== focused)
+      (focused.isConnected ? focused : list.querySelector("button") ?? byId("view")).focus({preventScroll: true});
     if (!list.children.length) {
       const empty = element("div", undefined, "empty");
       const messages = {
@@ -727,8 +765,10 @@ async function load(append = false) {
       throw error;
   } finally {
     if (generation === listGeneration) {
-      loadingMore = false;
-      byId("more").disabled = false;
+      more.disabled = false;
+      if (focusMore && [document.body, more].includes(document.activeElement)) {
+        (nextFocus ?? (more.hidden ? byId("view") : more)).focus({preventScroll: true});
+      }
       byId("refresh").disabled = false;
       byId("refresh").textContent = "Refresh";
       byId("list").setAttribute("aria-busy", "false");

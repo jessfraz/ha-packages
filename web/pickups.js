@@ -1,6 +1,6 @@
 // Physical operations have their own explicit review and durable receipts.
 // No tracking-agent credential is sufficient to open this admin-only view.
-import { calendarDate, civilDay } from "./dates.js";
+import { calendarDate, civilDay } from "./dates.js?v=__HA_APP_ASSET_ID__";
 
 const carrierNames = { usps: "USPS", ups: "UPS", fedex: "FedEx" };
 const states = {

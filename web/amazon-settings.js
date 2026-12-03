@@ -1,4 +1,4 @@
-import { safeRequestId } from "./api-error.js";
+import { safeRequestId } from "./api-error.js?v=__HA_APP_ASSET_ID__";
 
 // Account credentials stay on the server. The one-time landing address only
 // lives in the submit handler and is cleared before its request starts.
