@@ -47,12 +47,18 @@ try {
   await expect(page.locator("#app-version")).toHaveText(
     process.env.PACKAGES_TEST_VERSION,
   );
-  await page.getByRole("button", { name: "Pickups", exact: true }).click();
+  const activeFilter = page.locator("#summary").getByRole("button", {name: /active/i});
+  await activeFilter.press("Enter");
+  await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
+  await expect(activeFilter).toBeFocused();
+  await expect(activeFilter).toHaveCSS("text-decoration-line", "underline");
+  await expect(page.locator("#summary").getByRole("button", {name: /tracking issues.*all directions/i})).toBeVisible();
+  await page.getByRole("link", { name: "Pickups", exact: true }).click();
   await expect(page.locator("#directions")).toBeVisible();
   await expect(page.locator("#show-pickups")).toHaveAttribute("aria-current", "page");
   expect(new URL(page.url()).hash).toContain("page=pickups");
   await page.clock.fastForward(31_000);
-  await page.getByRole("button", { name: "Inbound", exact: true }).click();
+  await page.getByRole("link", { name: "Inbound", exact: true }).click();
   await expect(page.locator("#dashboard")).toBeVisible();
   await expect(page.locator('#directions [data-direction="inbound"]')).toHaveAttribute("aria-current", "page");
   await page.goBack();
@@ -70,7 +76,7 @@ try {
   await expect(page.locator("#dashboard")).toBeVisible();
   await expect(page.locator("#pickups-dashboard")).toBeHidden();
   await page.locator("#pickup-schedule-close").click();
-  await page.getByRole("button", { name: "Pickups", exact: true }).click();
+  await page.getByRole("link", { name: "Pickups", exact: true }).click();
   await page.getByRole("button", { name: "Add package", exact: true }).click();
   await expect(page.locator("#editor")).toBeVisible();
   await expect(
@@ -202,6 +208,11 @@ try {
     page.getByRole("heading", { name: "Cancel pickup?", exact: true }),
   ).toBeVisible();
   await snapshot("cancel-review");
+  const confirmCancel = page.getByRole("dialog").getByRole("button", {name: "Cancel pickup", exact: true});
+  const destructiveColor = await confirmCancel.evaluate(button => getComputedStyle(button).backgroundColor);
+  const [red, green, blue] = destructiveColor.match(/\d+/g).map(Number);
+  expect(red).toBeGreaterThan(green * 2);
+  expect(red).toBeGreaterThan(blue * 2);
   await page.getByRole("button", { name: "Keep pickup", exact: true }).click();
   await expect(
     page.getByText("Confirmation: PICKUP-FIXTURE", { exact: true }),
@@ -218,9 +229,9 @@ try {
   expect(schedules).toBe(1);
   expect(cancellations).toBe(0);
   await page
-    .getByRole("button", { name: "Inbound", exact: true })
+    .getByRole("link", { name: "Inbound", exact: true })
     .click();
-  await page.getByRole("button", { name: "Outbound", exact: true }).click();
+  await page.getByRole("link", { name: "Outbound", exact: true }).click();
   await page.locator("#list .shipment").filter({ hasText: "TESTPICKUP123" }).click();
   await page.locator("#actions").getByRole("button", { name: "Schedule pickup", exact: true }).click();
   await expect(page.getByLabel("Prepaid tracking numbers")).toHaveValue("TESTPICKUP123");
@@ -269,9 +280,9 @@ try {
   await setupPage.goto(process.env.PACKAGES_TEST_URL);
   await setupPage.locator("#login input").fill(process.env.PACKAGES_TEST_OWNER);
   await setupPage.locator("#login button").click();
-  await setupPage.getByRole("button", { name: "Pickups", exact: true }).click();
+  await setupPage.getByRole("link", { name: "Pickups", exact: true }).click();
   await expect(setupPage.getByRole("button", { name: "Set up pickup address", exact: true })).toBeVisible();
-  await setupPage.getByRole("button", { name: "Outbound", exact: true }).click();
+  await setupPage.getByRole("link", { name: "Outbound", exact: true }).click();
   await setupPage.locator("#list .shipment").filter({ hasText: "TESTPICKUP123" }).click();
   await setupPage.locator("#actions").getByRole("button", { name: "Schedule pickup", exact: true }).click();
   await expect(setupPage.locator("#pickup-site-dialog")).toBeVisible();
@@ -292,7 +303,7 @@ try {
   await expect(setupPage.locator("#dashboard")).toBeVisible();
   await setupPage.locator("#pickup-schedule-close").click();
 
-  await setupPage.getByRole("button", { name: "Pickups", exact: true }).click();
+  await setupPage.getByRole("link", { name: "Pickups", exact: true }).click();
   await expect(setupPage.getByRole("button", { name: "Set up pickup address", exact: true })).toBeHidden();
   await setupPage.getByText("Pickup settings", { exact: true }).click();
   await setupPage.getByRole("button", { name: "Add another address", exact: true }).click();
@@ -356,7 +367,7 @@ try {
   await expect(setupPage.locator("#pickup-addresses")).toContainText("Example Office");
   await expect(setupPage.locator("#pickup-addresses")).not.toContainText("99 Old Example Road");
   await setupPage.unroute("**/v1/pickups/carriers");
-  await setupPage.getByRole("button", { name: "Outbound", exact: true }).click();
+  await setupPage.getByRole("link", { name: "Outbound", exact: true }).click();
 
   // Losing optional carrier credentials removes every scheduling entry point.
   await setupPage.route("**/v1/pickups/carriers", async (route) => {
