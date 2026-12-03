@@ -1,3 +1,10 @@
+## 0.8.23
+
+- Keep all shipment destinations on one row on phones and show an Inbound or
+  Outbound badge beside the tracking status on every shipment.
+- Preserve the selected view when copying a shipment link or opening it in a new
+  tab while the list refreshes.
+
 ## 0.8.15
 
 - Show the correct repair instructions when an app is managed outside Supervisor.

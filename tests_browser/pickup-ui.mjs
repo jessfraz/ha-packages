@@ -47,6 +47,50 @@ try {
   await expect(page.locator("#app-version")).toHaveText(
     process.env.PACKAGES_TEST_VERSION,
   );
+  const directions = page.getByRole("navigation", { name: "Packages" });
+  const cards = page.locator("#list .shipment");
+  await expect(cards.first()).toBeVisible();
+  const gate = Promise.withResolvers();
+  await page.route("**/v1/packages?**", async request => {
+    await gate.promise;
+    await request.continue();
+  }, {times: 1});
+  try {
+    await page.locator("#view").selectOption("all");
+    await expect(page.locator("#list")).toHaveAttribute("aria-busy", "true");
+    const href = await cards.first().getAttribute("href");
+    expect(new URLSearchParams(new URL(href).hash.slice(1)).get("view")).toBe("all");
+    await expect(directions.getByRole("link", {name: "Outbound"})).toHaveAttribute("href", /view=all/);
+    await cards.first().press("Enter");
+    await expect(page).toHaveURL(href);
+  } finally {
+    gate.resolve();
+  }
+  await expect(page.locator("#detail")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("#detail")).toBeHidden();
+  await page.locator("#summary").getByRole("button", {name: /active/i}).click();
+  const directionTag = card => card.locator(".kit-row-status").getByText(/^(Inbound|Outbound)$/);
+  await expect(directionTag(cards.first())).toHaveText(["Inbound"]);
+  const destinations = directions.getByRole("link");
+  await expect(destinations).toHaveText(["All", "Inbound", "Outbound", "Pickups"]);
+  const originalViewport = page.viewportSize();
+  for (const width of [390, 320, 195]) {
+    await page.setViewportSize({ width, height: 844 });
+    const boxes = await destinations.evaluateAll(links => links.map(link => link.getBoundingClientRect().toJSON()));
+    const rowCount = new Set(boxes.map(box => box.top)).size;
+    if (width >= 320) expect(rowCount, `Destinations at ${width}px`).toBe(1);
+    else expect(rowCount, "Destinations reflow when the layout viewport is halved").toBeGreaterThan(1);
+    for (const box of boxes) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+    }
+    if (screenshots && width >= 320)
+      await page.screenshot({path: `${screenshots}/${variant}-directions-${width}.png`});
+  }
+  await page.setViewportSize(originalViewport);
   const activeFilter = page.locator("#summary").getByRole("button", {name: /active/i});
   await activeFilter.press("Enter");
   await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
@@ -64,7 +108,7 @@ try {
   await expect(page.locator("#result-count")).toHaveText("1 active package matching your search");
   const searchResult = page.locator("#list .shipment");
   await expect(searchResult).toHaveAttribute("href", /shipment=/);
-  await expect(searchResult).not.toContainText("Inbound");
+  await expect(directionTag(searchResult)).toBeVisible();
   await expect(searchResult).not.toContainText("TESTPAGEONE123");
   await expect(searchResult).not.toContainText("order-page-one");
   await searchResult.press("Enter");
@@ -82,11 +126,13 @@ try {
   await expect(page.getByRole("searchbox")).toHaveValue("");
   const issue = page.locator("#list .shipment");
   await expect(issue).toContainText("Carrier review");
-  await expect(issue).toContainText("Outbound");
+  await expect(directionTag(issue)).toHaveText(["Outbound"]);
   await issue.click();
   await expect(page.locator("#connection")).toHaveAttribute("open", "");
   await page.goBack();
   await expect(issue).toBeFocused();
+  await directions.getByRole("link", {name: "Outbound"}).click();
+  await expect(directionTag(cards.filter({hasText: "Carrier review"}))).toHaveText(["Outbound"]);
   await page.getByRole("link", {name: "Inbound", exact: true}).click();
   await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "Pickups", exact: true }).click();
