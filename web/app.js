@@ -155,10 +155,9 @@ function manuallyCompleted(shipment) {
   return ["delivered", "return_to_sender", "cancelled"].includes(shipment.status_override?.status);
 }
 
-function shipmentBadges(shipment, className, includeDirection = true) {
+function shipmentBadges(shipment, className) {
   const badges = element("div", undefined, className);
-  const direction = shipment.direction === "outbound" ? "outbound" : "inbound";
-  if (includeDirection) badges.append(element("span", direction === "inbound" ? "Inbound" : "Outbound", "direction-label"));
+  badges.append(shipment.direction === "outbound" ? badge("Outbound", "outbound") : badge("Inbound", "inbound"));
   badges.append(statusBadge(shipment.status));
   if (shipment.sync.last_error) {
     const configuration = configurationIssue(shipment.sync);
@@ -237,6 +236,7 @@ const navigation = createAppNavigation({
   },
   render(params) {
     routeParams = params;
+    navigation.refreshLinks(byId("list"));
     if (!writingRoute && connected) return guarded(() => applyRoute())();
   },
   onHostChange: updateNavigation,
@@ -569,6 +569,7 @@ function selectShipmentView(view) {
     byId("query").value = "";
   }
   saveListRoute();
+  updateNavigation();
   void guarded(() => load())();
 }
 
@@ -703,7 +704,7 @@ async function load(append = false) {
       copy.append(element("h2", shipment.title));
       if (description) copy.append(element("p", description));
       copy.append(element("p", deliveryDescription(shipment, new Date(), deliveryTimeZone, view === "delivered_today").summary, "shipment-date"));
-      const badges = shipmentBadges(shipment, "shipment-badges kit-row-status", activeDirection === "all");
+      const badges = shipmentBadges(shipment, "shipment-badges kit-row-status");
       row.replaceChildren(copy, badges);
       if (!append || !existing.has(shipment.id)) {
         const current = list.children.item(position++);

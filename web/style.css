@@ -260,7 +260,14 @@ label {
   color: inherit;
   text-underline-offset: 3px;
 }
-.direction-label,
+[data-tone="inbound"] {
+  --status-ink: light-dark(#155d50, #9ddfce);
+  --status-fill: light-dark(#d5eee9, #153e38);
+}
+[data-tone="outbound"] {
+  --status-ink: light-dark(#852b58, #efb2d1);
+  --status-fill: light-dark(#f5dce9, #502439);
+}
 .event-actor,
 #events time {
   color: var(--muted);
@@ -582,6 +589,8 @@ dialog {
 .pickup-review-facts dt { color: var(--muted); }
 .pickup-review-facts dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 500px) {
+  #directions { gap: var(--space-1); }
+  #directions a { flex: 1 1 auto; padding-inline: var(--space-1); }
   .address-locality.columns { grid-template-columns: 1fr 1fr; }
   .address-locality > :first-child { grid-column: 1 / -1; }
   #search { flex-basis: 100%; max-width: none; }
