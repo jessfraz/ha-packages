@@ -624,8 +624,12 @@ dialog {
   .address-locality.columns { grid-template-columns: 1fr 1fr; }
   .address-locality > :first-child { grid-column: 1 / -1; }
   #search { flex-basis: 100%; max-width: none; }
-  .view-filter { flex: 1; min-width: 0; }
-  .view-filter select { flex: 1; min-width: 0; }
+  .view-filter { flex: 1 1 max-content; min-width: 0; }
+  .view-filter select { field-sizing: content; flex: 1 0 auto; min-width: 0; }
+}
+@media (max-width: 360px) {
+  .view-filter { display: grid; gap: var(--space-1); }
+  .toolbar > #refresh { align-self: end; }
 }
 .eyebrow {
   margin: 0;
