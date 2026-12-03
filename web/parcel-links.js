@@ -1,59 +1,70 @@
 export const providerNames = { easypost: "EasyPost", aftership: "AfterShip", doordash: "DoorDash", amazon_account: "Amazon Account" };
 
-const carrierLabels = {
-  AmazonAccount: "Amazon Account",
-  AmazonMcf: "Amazon MCF",
-  AmazonMws: "Amazon MWS",
-  AmazonShipping: "Amazon Shipping",
-  BetterTrucks: "Better Trucks",
-  FedExAccount: "FedEx",
-  FedExDefault: "FedEx Default",
-  DHLExpress: "DHL Express",
-  DHLExpressDefault: "DHL Express Default",
-  Sway: "Sway / Returnmates",
+// Tracking products can share a carrier brand while using different account
+// labels or public tracking routes. Only documented routes are enabled here.
+const carrierProducts = {
+  USPS: { brand: "usps" },
+  UspsShip: { brand: "usps", label: "USPS Ship" },
+  UPS: { brand: "ups" },
+  UPSDAP: { brand: "ups", label: "UPS DAP" },
+  UPSIparcel: { brand: "ups", label: "UPS i-parcel", route: null },
+  UPSMailInnovations: { brand: "ups", label: "UPS Mail Innovations" },
+  FedEx: { brand: "fedex", note: "EasyPost account" },
+  FedExAccount: { brand: "fedex", label: "FedEx", note: "your carrier account", route: null },
+  FedExDefault: { brand: "fedex", label: "FedEx Default", note: "EasyPost account" },
+  FedexSmartPost: { brand: "fedex", label: "FedEx SmartPost" },
+  FedExCrossBorder: { brand: "fedex", label: "FedEx Cross Border", route: null },
+  DHL: { brand: "dhl" },
+  DHLExpress: { brand: "dhl", label: "DHL Express", note: "your carrier account" },
+  DHLExpressDefault: { brand: "dhl", label: "DHL Express Default", note: "EasyPost account" },
+  DHLEcommerceAsia: { brand: "dhl", label: "DHL eCommerce Asia", route: null },
+  DhlEcs: { brand: "dhl", label: "DHL eCommerce", route: null },
+  DHLPaket: { brand: "dhl", label: "DHL Paket", route: null },
+  AmazonAccount: { brand: "amazon", label: "Amazon Account" },
+  AmazonMcf: { brand: "amazon", label: "Amazon MCF", note: "AfterShip", route: "swiship" },
+  AmazonMws: { brand: "amazon", label: "Amazon MWS", route: null },
+  AmazonShipping: { brand: "amazon", label: "Amazon Shipping" },
+  OnTrac: { brand: "ontrac" },
+  OntracV3: { brand: "ontrac", label: "OnTrac" },
+  LaserShipV2: { brand: "ontrac", label: "LaserShip" },
+  DoorDash: { brand: "doordash", note: "original tracking link" },
+  SFExpress: { brand: "sfexpress", label: "SF Express" },
+  SpeedX: { brand: "speedx", note: "AfterShip" },
+  SwiftX: { brand: "swiftx", note: "AfterShip" },
+  BetterTrucks: { brand: "bettertrucks", label: "Better Trucks", note: "AfterShip" },
+  Veho: { brand: "veho", note: "AfterShip" },
+  Sway: { brand: "sway", label: "Sway / Returnmates", note: "AfterShip" },
 };
-const carrierOptionNotes = {
-  FedEx: "EasyPost account",
-  FedExAccount: "your carrier account",
-  FedExDefault: "EasyPost account",
-  DHLExpress: "your carrier account",
-  DHLExpressDefault: "EasyPost account",
-  AmazonMcf: "AfterShip",
-  BetterTrucks: "AfterShip",
-  SpeedX: "AfterShip",
-  SwiftX: "AfterShip",
-  Sway: "AfterShip",
-  Veho: "AfterShip",
-  DoorDash: "original tracking link",
-};
+const productsByCode = new Map(Object.entries(carrierProducts).map(([code, product]) => [code.toLowerCase(), product]));
 
-export function carrierLabel(carrier, fallback = "Carrier not identified") {
-  if (typeof carrier !== "string" || !carrier.trim()) return fallback;
-  return Object.hasOwn(carrierLabels, carrier) ? carrierLabels[carrier] : carrier;
+export function carrierPresentation(carrier, fallback = "Carrier not identified") {
+  const code = typeof carrier === "string" ? carrier.trim() : "";
+  const product = productsByCode.get(code.toLowerCase());
+  return { label: product?.label ?? (code || fallback), brand: product?.brand ?? "neutral", note: product?.note };
+}
+
+export function carrierLabel(carrier, fallback) {
+  return carrierPresentation(carrier, fallback).label;
 }
 
 export function carrierOptionLabel(carrier) {
-  const label = carrierLabel(carrier);
-  return Object.hasOwn(carrierOptionNotes, carrier) ? `${label} (${carrierOptionNotes[carrier]})` : label;
+  const {label, note} = carrierPresentation(carrier);
+  return note ? `${label} (${note})` : label;
 }
 
-// Only documented public tracking routes belong here. Carrier aliases share
-// one route; the API provider (EasyPost/AfterShip) does not identify the carrier.
-const carrierRoutes = [
-  [["usps", "uspsship"], "https://tools.usps.com/go/TrackConfirmAction", "tLabels"],
-  [["ups", "upsdap", "upsmailinnovations"], "https://www.ups.com/track", "tracknum"],
-  [["fedex", "fedexdefault", "fedexsmartpost"], "https://www.fedex.com/fedextrack/", "trknbr"],
-  [["dhl", "dhlexpress", "dhlexpressdefault"], "https://www.dhl.com/us-en/home/tracking.html?submit=1", "tracking-id"],
-  [["amazonmcf"], "https://www.swiship.com/track", "id"],
-  [["amazonshipping", "amazonaccount"], "https://track.amazon.com/tracking/", null],
-  [["ontrac", "ontracv3", "lasershipv2"], "https://www.ontrac.com/tracking", "number"],
-  [["sway"], "https://www.returnmates.com/tracking/", null],
-  [["bettertrucks"], "https://tracking.bettertrucks.com/tracking", "trackingNumber"],
-  [["speedx"], "https://tracking.speedx.io/", null],
-  [["veho"], "https://track.shipveho.com/", "#"],
-];
-const carrierTemplates = new Map(carrierRoutes.flatMap(([aliases, base, parameter]) =>
-  aliases.map(alias => [alias, { base, parameter }])));
+const carrierRoutes = new Map([
+  ["usps", ["https://tools.usps.com/go/TrackConfirmAction", "tLabels"]],
+  ["ups", ["https://www.ups.com/track", "tracknum"]],
+  ["fedex", ["https://www.fedex.com/fedextrack/", "trknbr"]],
+  ["dhl", ["https://www.dhl.com/us-en/home/tracking.html?submit=1", "tracking-id"]],
+  ["swiship", ["https://www.swiship.com/track", "id"]],
+  ["amazon", ["https://track.amazon.com/tracking/", null]],
+  ["ontrac", ["https://www.ontrac.com/tracking", "number"]],
+  ["sway", ["https://www.returnmates.com/tracking/", null]],
+  ["bettertrucks", ["https://tracking.bettertrucks.com/tracking", "trackingNumber"]],
+  ["speedx", ["https://tracking.speedx.io/", null]],
+  ["veho", ["https://track.shipveho.com/", "#"]],
+]);
 
 export function carrierTrackingUrl(tracking) {
   const carrier = typeof tracking?.carrier === "string" ? tracking.carrier.toLowerCase() : "";
@@ -63,13 +74,17 @@ export function carrierTrackingUrl(tracking) {
   if (carrier === "amazonaccount" && !/^TBA/i.test(number)) return null;
   // TBA deliveries also serve third-party MCF merchants. Select their public
   // recipient route without changing the MCF carrier or tracking provider.
-  const template = carrierTemplates.get(carrier === "amazonmcf" && /^TBA/i.test(number) ? "amazonshipping" : carrier);
+  const product = productsByCode.get(carrier);
+  if (!product) return null;
+  const {brand, route = brand} = product;
+  const template = carrierRoutes.get(carrier === "amazonmcf" && /^TBA/i.test(number) ? "amazon" : route);
   if (!template) return null;
-  const url = new URL(template.base);
+  const [base, parameter] = template;
+  const url = new URL(base);
   try {
-    if (template.parameter === "#") url.hash = `/trackingid/${encodeURIComponent(number)}`;
-    else if (template.parameter === null) url.pathname += encodeURIComponent(number);
-    else url.searchParams.set(template.parameter, number);
+    if (parameter === "#") url.hash = `/trackingid/${encodeURIComponent(number)}`;
+    else if (parameter === null) url.pathname += encodeURIComponent(number);
+    else url.searchParams.set(parameter, number);
   } catch {
     // A malformed Unicode identifier must not prevent opening the detail UI.
     return null;

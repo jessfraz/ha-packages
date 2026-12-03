@@ -246,6 +246,36 @@ label {
   font-size: 12px;
   color: var(--muted);
 }
+.shipment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.carrier-badge {
+  --status-ink: var(--kit-neutral-ink);
+  --status-fill: color-mix(in srgb, var(--status-ink) 14%, var(--paper));
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: var(--space-1);
+  line-height: 1.5;
+}
+.carrier-badge[data-brand="ups"] { --status-ink: light-dark(#624129, #e5ba88); }
+.carrier-badge[data-brand="usps"] { --status-ink: light-dark(#243869, #b1c6fb); }
+.carrier-badge[data-brand="fedex"] { --status-ink: light-dark(#4d148c, #d9b6ff); }
+.carrier-badge[data-brand="dhl"] {
+  --status-ink: light-dark(#9b0c15, #ffc8a3);
+  --status-fill: light-dark(#fff0ac, #514216);
+}
+.carrier-badge[data-brand="amazon"] { --status-ink: light-dark(#7b4600, #ffbf54); }
+.carrier-badge[data-brand="ontrac"] { --status-ink: light-dark(#9b1c26, #f6a5ad); }
+.carrier-badge[data-brand="doordash"] { --status-ink: light-dark(#ab280f, #ffa58e); }
+.carrier-badge[data-brand="sfexpress"] { --status-ink: light-dark(#9e0f27, #ffb1bd); }
+.carrier-badge[data-brand="swiftx"] { --status-ink: light-dark(#47459e, #c1bfff); }
+.carrier-badge[data-brand="speedx"] { --status-ink: light-dark(#164b91, #9fcaff); }
+.carrier-badge[data-brand="bettertrucks"] { --status-ink: light-dark(#07558c, #9ad6ff); }
+.carrier-badge[data-brand="veho"] { --status-ink: light-dark(#993822, #fcaf96); }
+.carrier-badge[data-brand="sway"] { --status-ink: light-dark(#4f3abb, #c7baff); }
 .shipment h2,
 .detail-item {
   overflow-wrap: anywhere;
@@ -594,8 +624,12 @@ dialog {
   .address-locality.columns { grid-template-columns: 1fr 1fr; }
   .address-locality > :first-child { grid-column: 1 / -1; }
   #search { flex-basis: 100%; max-width: none; }
-  .view-filter { flex: 1; min-width: 0; }
-  .view-filter select { flex: 1; min-width: 0; }
+  .view-filter { flex: 1 1 max-content; min-width: 0; }
+  .view-filter select { field-sizing: content; flex: 1 0 auto; min-width: 0; }
+}
+@media (max-width: 360px) {
+  .view-filter { display: grid; gap: var(--space-1); }
+  .toolbar > #refresh { align-self: end; }
 }
 .eyebrow {
   margin: 0;

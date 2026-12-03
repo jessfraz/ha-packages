@@ -50,6 +50,13 @@ try {
   const directions = page.getByRole("navigation", { name: "Packages" });
   const cards = page.locator("#list .shipment");
   await expect(cards.first()).toBeVisible();
+  const metadata = cards.filter({has: page.getByRole("heading", {name: "page-one", exact: true})}).locator(".shipment-meta");
+  await expect(metadata.getByText("Amazon", {exact:true})).toBeVisible();
+  await expect(metadata.locator(".carrier-badge")).toHaveText("USPS");
+  await expect(metadata.locator(".carrier-badge")).toHaveAttribute("data-brand", "usps");
+  const swiftx = cards.filter({has: page.getByRole("heading", {name: "page-two", exact: true})}).locator(".carrier-badge");
+  await expect(swiftx).toHaveText("SwiftX");
+  await expect(swiftx).toHaveAttribute("data-brand", "swiftx");
   const gate = Promise.withResolvers();
   await page.route("**/v1/packages?**", async request => {
     await gate.promise;
@@ -75,6 +82,25 @@ try {
   const destinations = directions.getByRole("link");
   await expect(destinations).toHaveText(["All", "Inbound", "Outbound", "Pickups"]);
   const originalViewport = page.viewportSize();
+  async function expectUsableViewPicker(name) {
+    const picker = page.getByRole("combobox", {name: "More views"});
+    const {available, text} = await picker.evaluate(select => {
+      const style = getComputedStyle(select);
+      const measure = document.createElement("canvas").getContext("2d");
+      measure.font = style.font;
+      return {
+        available: select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+        text: measure.measureText(select.selectedOptions[0].label).width,
+      };
+    });
+    expect(available, "Selected view is readable without opening the picker").toBeGreaterThanOrEqual(Math.ceil(text));
+    for (const control of [picker, page.getByRole("button", {name: "Refresh package list"})]) {
+      const box = await control.boundingBox();
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    if (screenshots) await page.locator(".toolbar").screenshot({path: `${screenshots}/${variant}-views-${name}.png`});
+  }
   for (const width of [390, 320, 195]) {
     await page.setViewportSize({ width, height: 844 });
     const boxes = await destinations.evaluateAll(links => links.map(link => link.getBoundingClientRect().toJSON()));
@@ -87,6 +113,7 @@ try {
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(width);
     }
+    if (width >= 320) await expectUsableViewPicker(`default-${width}`);
     if (screenshots && width >= 320)
       await page.screenshot({path: `${screenshots}/${variant}-directions-${width}.png`});
   }
@@ -122,10 +149,17 @@ try {
   await expect(searchResult).toBeFocused();
   await page.locator("#tracking-issues").click();
   await expect(page.locator("#view")).toHaveValue("tracking_issues");
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({width, height: 844});
+    await expectUsableViewPicker(`tracking-issues-${width}`);
+  }
+  await page.setViewportSize(originalViewport);
   await expect(page.locator('#directions [data-direction="all"]')).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("searchbox")).toHaveValue("");
   const issue = page.locator("#list .shipment");
   await expect(issue).toContainText("Carrier review");
+  await expect(issue.locator(".carrier-badge")).toHaveText("UPS");
+  await expect(issue.locator(".carrier-badge")).toHaveAttribute("data-brand", "ups");
   await expect(directionTag(issue)).toHaveText(["Outbound"]);
   await issue.click();
   await expect(page.locator("#connection")).toHaveAttribute("open", "");

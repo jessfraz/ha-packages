@@ -1,3 +1,8 @@
+## 0.8.24
+
+- Show the tracking carrier in a compact badge next to the merchant on shipment
+  cards. Recognized carriers use their own colors in light and dark mode.
+
 ## 0.8.23
 
 - Keep all shipment destinations on one row on phones and show an Inbound or
