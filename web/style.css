@@ -116,12 +116,12 @@
 }
 .check-state {
   float: right;
-  color: var(--delivered-ink);
+  color: var(--kit-success-ink);
   font-family: var(--mono);
   font-size: 11px;
 }
 .check-attention .check-state {
-  color: var(--amber-ink);
+  color: var(--kit-warning-ink);
 }
 .check-optional .check-state {
   color: var(--muted);
@@ -164,41 +164,19 @@ label {
 #login h2 {
   margin: 0 0 8px;
 }
-.summary {
+.summary.kit-status-filters {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   margin: 8px 0 var(--space-6);
 }
-.stat {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--surface-radius);
+.summary .kit-status-filter {
+  text-align: start;
   padding: 16px 20px;
 }
-.stat strong {
-  display: block;
-  font-family: var(--mono);
-  font-size: 26px;
-  font-weight: 500;
-  letter-spacing: -0.5px;
-}
-.stat span {
-  display: block;
+.summary .kit-status-description {
   color: var(--muted);
-  font-size: 12px;
-  margin-top: 8px;
-}
-.stat small {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
-  margin-top: 5px;
-  font-weight: 400;
+  margin-top: 4px;
 }
 .toolbar {
   display: flex;
@@ -262,7 +240,8 @@ label {
   gap: 16px;
   background: var(--paper);
   color: inherit;
-  border: 1px solid var(--line);
+  border-block: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
   border-radius: var(--surface-radius);
   text-align: left;
   padding: 18px 20px;
@@ -462,19 +441,16 @@ dialog {
   clip: rect(0, 0, 0, 0);
 }
 @media (max-width: 900px) {
-  .summary { grid-template-columns: 1fr 1fr; }
-  .stat-tracking_issues { grid-column: 1 / -1; }
+  .summary.kit-status-filters { grid-template-columns: 1fr 1fr; }
+  .summary [data-status-id="tracking_issues"] { grid-column: 1 / -1; }
 }
 @media (max-width: 650px) {
-  .summary {
+  .summary.kit-status-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
-  .stat {
+  .summary .kit-status-filter {
     padding: 12px 14px;
-  }
-  .stat strong {
-    font-size: 22px;
   }
   .toolbar {
     flex-wrap: wrap;
@@ -509,101 +485,6 @@ dialog {
   }
 }
 
-/* Status colors share the same meaning in filters, rows, and carrier scans. */
-:root {
-  --blue-ink: #285c97;
-  --blue-fill: #eaf1fb;
-  --blue-line: #95b7e0;
-  --amber-ink: #875506;
-  --amber-fill: #fff3d7;
-  --amber-line: #d9b25e;
-  --delivered-ink: #24623b;
-  --delivered-fill: #e8f4eb;
-  --delivered-line: #8ebc98;
-  --red-ink: #a63b3b;
-  --red-fill: #fcecec;
-  --red-line: #d6a0a0;
-  --violet-ink: #73509b;
-  --violet-fill: #f1eafa;
-  --violet-line: #baa3d4;
-  --neutral-ink: #5f6266;
-  --neutral-fill: #f0f0ee;
-  --neutral-line: #c4c5c2;
-}
-.status-expected,
-.status-unknown,
-.status-pre_transit,
-.status-cancelled {
-  --status-ink: var(--neutral-ink);
-  --status-fill: var(--neutral-fill);
-  --status-line: var(--neutral-line);
-}
-.status-in_transit,
-.stat-active {
-  --status-ink: var(--blue-ink);
-  --status-fill: var(--blue-fill);
-  --status-line: var(--blue-line);
-}
-.status-out_for_delivery,
-.stat-out_for_delivery {
-  --status-ink: var(--amber-ink);
-  --status-fill: var(--amber-fill);
-  --status-line: var(--amber-line);
-}
-.status-delivered,
-.stat-delivered {
-  --status-ink: var(--delivered-ink);
-  --status-fill: var(--delivered-fill);
-  --status-line: var(--delivered-line);
-}
-.status-failure,
-.status-error,
-.status-return_to_sender,
-.stat-exceptions {
-  --status-ink: var(--red-ink);
-  --status-fill: var(--red-fill);
-  --status-line: var(--red-line);
-}
-.stat-tracking_issues {
-  --status-ink: var(--neutral-ink);
-  --status-fill: var(--neutral-fill);
-  --status-line: var(--neutral-line);
-}
-.stat-tracking_issues.has-issues {
-  --status-ink: var(--red-ink);
-  --status-fill: var(--red-fill);
-  --status-line: var(--red-line);
-}
-.status-available_for_pickup,
-.signature-badge {
-  --status-ink: var(--violet-ink);
-  --status-fill: var(--violet-fill);
-  --status-line: var(--violet-line);
-}
-.stat {
-  color: var(--status-ink);
-  border-top: 3px solid var(--status-line);
-  text-align: left;
-}
-.stat[aria-pressed="true"] {
-  background: var(--status-fill);
-  border-color: var(--status-line);
-  filter: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  button.stat:not(:disabled):not([aria-pressed="true"]):hover { background: var(--soft); }
-}
-.stat[aria-pressed="true"] {
-  box-shadow: 0 0 0 1px var(--status-line);
-}
-.stat:focus-visible,
-.shipment:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.shipment {
-  border-left: 3px solid var(--status-line);
-}
 .shipment-badges,
 .detail-badges {
   display: flex;
@@ -613,10 +494,6 @@ dialog {
 }
 .shipment-badges {
   justify-content: flex-end;
-}
-.badge {
-  color: var(--status-ink, var(--neutral-ink));
-  background: var(--status-fill, var(--neutral-fill));
 }
 #management {
   margin-top: 32px;
@@ -683,9 +560,9 @@ dialog {
   color: inherit;
 }
 .correction-notice {
-  border-left: 3px solid var(--violet-line);
-  background: var(--violet-fill);
-  color: var(--violet-ink);
+  border-left: 3px solid var(--kit-partial-line);
+  background: var(--kit-partial-fill);
+  color: var(--kit-partial-ink);
   padding: 16px;
   margin: 20px 0;
   border-radius: 6px;
@@ -750,29 +627,6 @@ dialog {
 @media (max-width: 560px) {
   .detail-overview { grid-template-columns: minmax(0, 1fr); }
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --blue-ink: #b4d0f8;
-    --blue-fill: #233954;
-    --blue-line: #517ba8;
-    --amber-ink: #f6d48e;
-    --amber-fill: #46391e;
-    --amber-line: #a68b45;
-    --delivered-ink: #b3ddbb;
-    --delivered-fill: #264330;
-    --delivered-line: #639671;
-    --red-ink: #f0b0b0;
-    --red-fill: #4c2d30;
-    --red-line: #a16565;
-    --violet-ink: #d5bdf3;
-    --violet-fill: #392c4a;
-    --violet-line: #9474b9;
-    --neutral-ink: #b9bbbe;
-    --neutral-fill: #26272a;
-    --neutral-line: #55585c;
-  }
-}
-
 .shipment .shipment-date {
   margin-top: 10px;
   font-weight: 600;
@@ -782,7 +636,7 @@ dialog {
   display: inline-block;
   margin-top: 5px;
   font-size: 12px;
-  color: var(--blue-ink);
+  color: var(--kit-info-ink);
 }
 
 .direction-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 20px; }
@@ -793,14 +647,10 @@ dialog {
 .direction-tabs a[aria-current="page"] { border-color: var(--line); background: var(--paper); color: inherit; }
 .direction-inbound { background: #d5eee9; color: #155d50; }
 .direction-outbound { background: #f5dce9; color: #852b58; }
-.registration-pending { background: var(--neutral-fill); color: var(--neutral-ink); }
-.registration-rejected { background: var(--red-fill); color: var(--red-ink); }
-.tracking-issue { background: var(--red-fill); color: var(--red-ink); }
-.tracking-issue.retrying { background: var(--amber-fill); color: var(--amber-ink); }
 .tracking-problem {
-  border-left: 3px solid var(--red-line);
-  background: var(--red-fill);
-  color: var(--red-ink);
+  border-left: 3px solid var(--kit-danger-line);
+  background: var(--kit-danger-fill);
+  color: var(--kit-danger-ink);
   padding: 16px 20px;
   border-radius: 6px;
   margin-top: 18px;
@@ -808,9 +658,9 @@ dialog {
 .tracking-problem p { margin: 10px 0 0; line-height: 1.6; }
 .tracking-problem .retry-timing { font-size: 13px; }
 .tracking-problem.retrying {
-  border-color: var(--amber-line);
-  background: var(--amber-fill);
-  color: var(--amber-ink);
+  border-color: var(--kit-warning-line);
+  background: var(--kit-warning-fill);
+  color: var(--kit-warning-ink);
 }
 @media (prefers-color-scheme: dark) {
   .direction-inbound { background: #153e38; color: #9ddfce; }

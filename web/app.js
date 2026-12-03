@@ -5,7 +5,7 @@ import { carrierLabel, carrierOptionLabel, providerNames, trackingLinks } from "
 import { installPickups } from "./pickups.js";
 import { installAmazonSettings } from "./amazon-settings.js";
 import { shell } from "./shell.js";
-import { createAppNavigation, dismissOnBackdrop, isPlainNavigationClick, setButtonBusy, setNotice } from "./app-kit.js";
+import { createAppNavigation, createStatusFilterGroup, dismissOnBackdrop, isPlainNavigationClick, setButtonBusy, setNotice } from "./app-kit.js";
 
 const byId = (id) => document.getElementById(id);
 const labels = {
@@ -109,9 +109,18 @@ function updatePickupAction(action) {
   setup.textContent = `${carrier.name} pickups are supported. Add ${carrier.name} developer credentials in the app configuration, then return here to schedule this label. Pickup access uses separate credentials from tracking.`;
 }
 
+const shipmentTones = {
+  in_transit: "info", out_for_delivery: "warning", available_for_pickup: "partial",
+  delivered: "success", failure: "danger", error: "danger", return_to_sender: "danger",
+};
+function badge(label, tone) {
+  const span = element("span", label, "kit-status-badge");
+  span.dataset.tone = tone;
+  return span;
+}
 function statusBadge(status) {
   const known = Object.hasOwn(labels, status) ? status : "unknown";
-  return element("span", labels[known], `badge status-${known}`);
+  return badge(labels[known], shipmentTones[known] ?? "neutral");
 }
 
 function signatureLabel(shipment) {
@@ -152,15 +161,15 @@ function shipmentBadges(shipment, className) {
   if (shipment.sync.last_error) {
     const configuration = configurationIssue(shipment.sync);
     const retrying = !configuration && shipment.sync.next_attempt_at != null;
-    const issue = element("span", configuration?.label || (retrying ? "Tracking retry scheduled" : "Tracking needs attention"), `badge tracking-issue${retrying ? " retrying" : ""}`);
+    const issue = badge(configuration?.label || (retrying ? "Tracking retry scheduled" : "Tracking needs attention"), retrying ? "warning" : "danger");
     issue.title = shipment.sync.last_error;
     badges.append(issue);
   } else if (!manuallyCompleted(shipment) && shipment.sync.registration_state === "pending")
-    badges.append(element("span", "Registration pending", "badge registration-pending"));
+    badges.append(badge("Registration pending", "neutral"));
   else if (!manuallyCompleted(shipment) && shipment.sync.registration_state === "rejected")
-    badges.append(element("span", "Registration needs attention", "badge registration-rejected"));
+    badges.append(badge("Registration needs attention", "danger"));
   if (shipment.signature_required === true || shipment.carrier_tracking?.signed_by)
-    badges.append(element("span", signatureLabel(shipment), "badge signature-badge"));
+    badges.append(badge(signatureLabel(shipment), "partial"));
   return badges;
 }
 
@@ -539,6 +548,20 @@ async function refreshInstallation(generation, signal) {
   }
 }
 
+const shipmentFilters = createStatusFilterGroup(byId("summary"), {
+  label: "Filter packages by status",
+  onSelect: id => {
+    byId("view").value = id;
+    if (id === "tracking_issues") {
+      activeDirection = "all";
+      appliedSearch = "";
+      byId("query").value = "";
+    }
+    saveListRoute();
+    load().catch(error => notice(error.message, true));
+  },
+});
+
 async function load(append = false) {
   if (append && (!nextPage || loadingMore)) return;
   listController?.abort();
@@ -610,44 +633,19 @@ async function load(append = false) {
     if (showInstallation) refreshInstallation(generation, controller.signal);
     renderServiceStatus(system, true);
     updateNavigation();
-    const stats = byId("summary");
-    const focusedStat = document.activeElement?.dataset?.stat;
-    stats.replaceChildren();
-    for (const [key, label] of [
-      ["active", "Active"],
-      ["out_for_delivery", "Out for delivery"],
-      ["delivered", "Delivered"],
-      ["exceptions", "Exceptions"],
-      ["tracking_issues", "Tracking issues"],
-    ]) {
-      const count = key === "tracking_issues" ? system.sync_errors : summary[key];
-      const card = element("button", undefined, `stat stat-${key}${key === "tracking_issues" && count > 0 ? " has-issues" : ""}`);
-      card.type = "button";
-      card.dataset.stat = key;
-      card.setAttribute("aria-pressed", String(view === key));
-      card.setAttribute("aria-label", key === "tracking_issues"
-        ? `${count} packages with tracking issues, all directions`
-        : `${count} ${label.toLowerCase()} packages`);
-      card.append(element("strong", count), element("span", label));
-      if (key === "tracking_issues") card.append(element("small", "All directions"));
-      card.addEventListener("click", guarded(() => {
-        byId("view").value = key;
-        if (key === "tracking_issues") {
-          activeDirection = "all";
-          appliedSearch = "";
-          byId("query").value = "";
-        }
-        saveListRoute();
-        return load();
-      }));
-      stats.append(card);
-      if (focusedStat === key) card.focus({ preventScroll: true });
-    }
+    shipmentFilters.update([
+      { id: "active", label: "Active", count: summary.active, tone: "info" },
+      { id: "out_for_delivery", label: "Out for delivery", count: summary.out_for_delivery, tone: "warning" },
+      { id: "delivered", label: "Delivered", count: summary.delivered, tone: "success" },
+      { id: "exceptions", label: "Exceptions", count: summary.exceptions, tone: "danger" },
+      { id: "tracking_issues", label: "Tracking issues", description: "All directions", count: system.sync_errors, tone: system.sync_errors ? "danger" : "neutral" },
+    ], view);
 
     const list = byId("list");
     if (!append) list.replaceChildren();
     for (const shipment of page.items) {
-      const row = element("button", undefined, `shipment status-${shipment.status}`);
+      const row = element("button", undefined, "shipment kit-status-row");
+      row.dataset.tone = shipmentTones[shipment.status] ?? "neutral";
       const copy = element("div");
       const description = [
         shipment.merchant,
@@ -1152,7 +1150,8 @@ function renderCarrierHistory(tracking, provider) {
       ? "DoorDash recipient tracking provides status and delivery dates here; scan history is unavailable."
       : "The carrier has not reported any scan events yet.";
   for (const event of events) {
-    const item = element("li", undefined, `carrier-event status-${event.status || "unknown"}`);
+    const item = element("li", undefined, "carrier-event");
+    item.dataset.tone = shipmentTones[event.status] ?? "neutral";
     const heading = element("div", undefined, "event-heading");
     heading.append(statusBadge(event.status));
     const time = element("time", dateLabel(event.datetime, "Time not reported"));
