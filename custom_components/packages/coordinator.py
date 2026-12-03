@@ -1,6 +1,5 @@
 """Coordinate shipment counts, dashboard items and installation check-ins."""
 
-import asyncio
 import json
 import logging
 from collections.abc import Callable
@@ -16,11 +15,11 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_time_interval
-from homeassistant.helpers.hassio import is_hassio
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from ._app_kit.backup import BackupReport, async_backup_report
 from ._app_kit.repairs import VersionRepairs
 from ._app_kit.versions import ReleaseVersion
 from .client import PackagesClient, ResponseTooLarge
@@ -47,7 +46,6 @@ from .pickups import PickupReport
 from .repairs import VERSION_REPAIR
 
 _LOGGER = logging.getLogger(__name__)
-_BACKUP_TIMEOUT_SECONDS = 10
 _ITEM_LIMIT = 20
 _AMAZON_STARTUP_GRACE = timedelta(minutes=3)
 type _AmazonUnavailableReason = Literal[
@@ -67,15 +65,6 @@ def amazon_notification_id(entry_id: str) -> str:
 def amazon_discovery_issue_id(entry_id: str) -> str:
     """Keep one account-owned Repair stable through refreshes and reloads."""
     return f"amazon_discovery_{entry_id}"
-
-
-class BackupReport(TypedDict):
-    """Only backup coverage and date leave Home Assistant."""
-
-    status: Literal[
-        "complete", "app_only", "missing", "outdated", "unavailable", "standalone"
-    ]
-    last_backup: int | None
 
 
 class PresenceReport(TypedDict):
@@ -700,7 +689,9 @@ class PackagesCoordinator(DataUpdateCoordinator[dict[str, int]]):
             CONF_ADDON_SLUG
         ):
             return
-        backup = await self._async_backup_report()
+        backup = await async_backup_report(
+            self.hass, self._entry.data.get(CONF_ADDON_SLUG), self._entry.modified_at
+        )
         # Unloading may begin while Supervisor is reading its backup inventory.
         if self._entry.state is not ConfigEntryState.LOADED:
             return
@@ -732,36 +723,3 @@ class PackagesCoordinator(DataUpdateCoordinator[dict[str, int]]):
             )
         if response.status != 204:
             _LOGGER.debug("The backend could not accept its integration check-in")
-
-    async def _async_backup_report(self) -> BackupReport:
-        slug = self._entry.data.get(CONF_ADDON_SLUG)
-        if not slug:
-            return {"status": "standalone", "last_backup": None}
-        if not is_hassio(self.hass):
-            return {"status": "unavailable", "last_backup": None}
-        from aiohasupervisor import SupervisorError
-        from homeassistant.components.hassio import get_supervisor_client
-
-        try:
-            async with asyncio.timeout(_BACKUP_TIMEOUT_SECONDS):
-                info = await get_supervisor_client(self.hass).backups.info()
-        except SupervisorError, ClientError, TimeoutError, ValueError, LookupError:
-            return {"status": "unavailable", "last_backup": None}
-        backups = [backup for backup in info.backups if slug in backup.content.addons]
-        if not backups:
-            return {"status": "missing", "last_backup": None}
-        current = [
-            backup for backup in backups if backup.date >= self._entry.modified_at
-        ]
-        if not current:
-            return {
-                "status": "outdated",
-                "last_backup": int(max(backup.date for backup in backups).timestamp()),
-            }
-        backups = current
-        complete = [backup for backup in backups if backup.content.homeassistant]
-        latest = max(complete or backups, key=lambda backup: backup.date)
-        return {
-            "status": "complete" if complete else "app_only",
-            "last_backup": int(latest.date.timestamp()),
-        }

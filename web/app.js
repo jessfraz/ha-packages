@@ -5,7 +5,7 @@ import { carrierLabel, carrierOptionLabel, providerNames, trackingLinks } from "
 import { installPickups } from "./pickups.js?v=__HA_APP_ASSET_ID__";
 import { installAmazonSettings } from "./amazon-settings.js?v=__HA_APP_ASSET_ID__";
 import { shell } from "./shell.js?v=__HA_APP_ASSET_ID__";
-import { createAppNavigation, createStatusFilterGroup, dismissOnBackdrop, isPlainNavigationClick, setButtonBusy, setNotice } from "./app-kit.js?v=__HA_KIT_ASSET_ID__";
+import { createAppNavigation, createStatusFilterGroup, dismissOnBackdrop, isPlainNavigationClick, readVisiblePages, setButtonBusy, setNotice } from "./app-kit.js?v=__HA_KIT_ASSET_ID__";
 
 const byId = (id) => document.getElementById(id);
 const labels = {
@@ -626,22 +626,17 @@ async function load(append = false) {
         : api(`v1/packages?${query}`, { signal: controller.signal }),
       systemRequest,
     ]);
-    let pages = append ? loadedPages + 1 : 1;
-    // Re-read each visible page with fresh cursors so changes in sort order
-    // cannot drop a still-visible shipment or keep a newly archived one.
-    while (!append && scope === listScope && pages < loadedPages && page.next_page) {
-      const cursor = new URLSearchParams({limit: "50", page_token: page.next_page});
-      const next = await api(`v1/packages?${cursor}`, {signal: controller.signal});
-      page.items.push(...next.items);
-      page.next_page = next.next_page;
-      pages++;
-    }
+    const depth = !append && scope === listScope ? loadedPages : 1;
+    const visible = await readVisiblePages(page, depth, controller.signal, next => {
+      const cursor = new URLSearchParams({limit: "50", page_token: next});
+      return api(`v1/packages?${cursor}`, {signal: controller.signal});
+    });
     // A search or archive-filter change owns its whole result, including any
     // pagination requests already in flight for the previous list.
     if (generation !== listGeneration) return;
     shownDeliveryWindow = deliveryWindow;
     listScope = scope;
-    loadedPages = pages;
+    loadedPages = append ? loadedPages + 1 : visible.pageCount;
     byId("view-note").hidden = !deliveryDay;
     byId("view-note").textContent = deliveryDay
       ? `Delivered today, ${new Date(`${deliveryDay.date}T12:00:00Z`).toLocaleDateString([], { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" })} · ${deliveryDay.time_zone}`
@@ -665,7 +660,7 @@ async function load(append = false) {
     list.querySelector(".empty")?.remove();
     const retained = new Set();
     let position = append ? existing.size : 0;
-    for (const shipment of page.items) {
+    for (const shipment of visible.items) {
       if (retained.has(shipment.id)) continue;
       retained.add(shipment.id);
       let row = existing.get(shipment.id);
@@ -758,7 +753,7 @@ async function load(append = false) {
       }
       list.append(empty);
     }
-    nextPage = page.next_page;
+    nextPage = visible.nextPage;
     byId("more").hidden = !nextPage;
   } catch (error) {
     if (generation === listGeneration && error.name !== "AbortError")

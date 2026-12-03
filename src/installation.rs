@@ -2,31 +2,13 @@
 //! that Home Assistant actually loaded the integration and reached this app.
 
 use crate::{delivery::DeliveryDay, error::Error, shipping_api::ShippingApi, store::Store};
+use ha_app_kit_runtime::installation::heartbeat_is_current;
+pub use ha_app_kit_runtime::installation::{BackupReport, BackupStatus};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::Mutex;
-
-const PRESENCE_MAX_AGE: Duration = Duration::from_secs(180);
-
-#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum BackupStatus {
-    Complete,
-    AppOnly,
-    Outdated,
-    Missing,
-    Unavailable,
-    Standalone,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct BackupReport {
-    pub status: BackupStatus,
-    pub last_backup: Option<i64>,
-}
 
 #[derive(Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -103,7 +85,7 @@ impl Installation {
             .await
             .as_ref()
             .is_some_and(|(at, presence)| {
-                at.elapsed() < PRESENCE_MAX_AGE
+                heartbeat_is_current(*at)
                     && presence.administrator_ids.iter().any(|admin| admin == id)
             })
     }
@@ -192,7 +174,7 @@ impl Installation {
         let presence = self.presence.lock().await;
         presence
             .as_ref()
-            .filter(|(at, _)| at.elapsed() < PRESENCE_MAX_AGE)
+            .filter(|(at, _)| heartbeat_is_current(*at))
             .and_then(|(_, report)| report.delivery_day.as_ref())
             .filter(|day| day.valid() && day.contains(now))
             .cloned()
@@ -202,7 +184,7 @@ impl Installation {
         let presence = self.presence.lock().await;
         let recent = presence
             .as_ref()
-            .filter(|(at, _)| at.elapsed() < PRESENCE_MAX_AGE);
+            .filter(|(at, _)| heartbeat_is_current(*at));
         let integration = if let Some((_, presence)) = recent {
             Check::pass(&format!(
                 "Home Assistant integration {} is loaded and connected.",
