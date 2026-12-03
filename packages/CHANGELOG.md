@@ -1,3 +1,10 @@
+## 0.8.25
+
+- Put the merchant above the full product name and remove repeated merchant
+  prefixes from display. Shipment direction uses a gray badge in both views.
+- Bring the first shipment higher on phones with compact status filters.
+  Reported delivery dates stand out from packages still waiting for an ETA.
+
 ## 0.8.24
 
 - Show the tracking carrier in a compact badge next to the merchant on shipment

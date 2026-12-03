@@ -155,9 +155,30 @@ function manuallyCompleted(shipment) {
   return ["delivered", "return_to_sender", "cancelled"].includes(shipment.status_override?.status);
 }
 
+function shipmentHeading(shipment) {
+  // The Amazon account importer writes this prefix. A colon in an ordinary
+  // title or an Amazon delivery carrier does not identify the merchant.
+  const amazonImport = shipment.sources?.some(source => source.namespace === "amazon-account");
+  const merchant = shipment.merchant?.trim() ||
+    (amazonImport && /^\s*amazon\s*:/i.test(shipment.title) ? "Amazon" : "");
+  if (!merchant) return {merchant, title: shipment.title};
+
+  let title = shipment.title.trimStart();
+  const prefix = merchant.toLowerCase();
+  while (title.slice(0, merchant.length).toLowerCase() === prefix) {
+    const separator = /^\s*:\s*/.exec(title.slice(merchant.length));
+    if (!separator) break;
+    title = title.slice(merchant.length + separator[0].length);
+  }
+  return {merchant, title: /[^\s:]/.test(title) ? title : "Package"};
+}
+
 function shipmentBadges(shipment, className) {
   const badges = element("div", undefined, className);
-  badges.append(shipment.direction === "outbound" ? badge("Outbound", "outbound") : badge("Inbound", "inbound"));
+  const direction = badge(shipment.direction === "outbound" ? "Outbound" : "Inbound", "neutral");
+  direction.classList.add("direction-badge");
+  direction.title = "Shipment direction";
+  badges.append(direction);
   badges.append(statusBadge(shipment.status));
   if (shipment.sync.last_error) {
     const configuration = configurationIssue(shipment.sync);
@@ -699,13 +720,16 @@ async function load(append = false) {
       row.dataset.tone = shipmentTones[shipment.status] ?? "neutral";
       const copy = element("div", undefined, "kit-row-copy");
       const metadata = element("p", undefined, "shipment-meta");
-      if (shipment.merchant) metadata.append(element("span", shipment.merchant));
+      const {merchant, title} = shipmentHeading(shipment);
+      if (merchant) metadata.append(element("span", merchant, "shipment-merchant"));
       const carrier = carrierPresentation(shipment.tracking.carrier);
       const carrierBadge = element("span", carrier.label, "kit-status-badge carrier-badge");
       carrierBadge.dataset.brand = carrier.brand;
       metadata.append(carrierBadge);
-      copy.append(element("h2", shipment.title), metadata);
-      copy.append(element("p", deliveryDescription(shipment, new Date(), deliveryTimeZone, view === "delivered_today").summary, "shipment-date"));
+      const delivery = deliveryDescription(shipment, new Date(), deliveryTimeZone, view === "delivered_today");
+      const date = element("p", delivery.summary, "shipment-date");
+      date.classList.toggle("reported", delivery.reported);
+      copy.append(metadata, element("h2", title), date);
       const badges = shipmentBadges(shipment, "shipment-badges kit-row-status");
       row.replaceChildren(copy, badges);
       if (!append || !existing.has(shipment.id)) {
@@ -1258,7 +1282,10 @@ async function show(id, preserveView = false, section = route().get("section")) 
     disclosures: [...byId("detail").querySelectorAll("details[id]")].map(node => [node.id, node.open]),
   } : null;
   selected = shipment;
-  byId("detail-title").textContent = shipment.title;
+  const {merchant, title} = shipmentHeading(shipment);
+  byId("detail-merchant").textContent = merchant;
+  byId("detail-merchant").hidden = !merchant;
+  byId("detail-title").textContent = title;
   const content = byId("detail-content");
   content.replaceChildren();
   const hero = element("div", undefined, "detail-hero");
@@ -1304,7 +1331,6 @@ async function show(id, preserveView = false, section = route().get("section")) 
   fact(delivery.label, delivery.value);
   fact("Carrier", carrierLabel(shipment.tracking.carrier));
   fact("Tracking number", shipment.tracking.number, true);
-  if (shipment.merchant) fact("Merchant", shipment.merchant);
   if (shipment.order_reference) fact("Order reference", shipment.order_reference, true);
   fact("Signature", signatureLabel(shipment));
   if (shipment.carrier_tracking?.signed_by) fact("Signed by", shipment.carrier_tracking.signed_by);

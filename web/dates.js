@@ -35,7 +35,7 @@ export function deliveryDescription(shipment, today = new Date(), timeZone, deli
     : tracking?.estimated_delivery_at;
   if (value) {
     const date = calendarDate(value, today, timeZone);
-    if (date !== "date not reported") return { label, value: date, summary: `${delivered ? "Delivered" : "Expected"} ${date}` };
+    if (date !== "date not reported") return { label, reported: true, value: date, summary: `${delivered ? "Delivered" : "Expected"} ${date}` };
   }
   if (!delivered && tracking?.estimated_delivery_window) {
     const { start, end } = tracking.estimated_delivery_window;
@@ -43,7 +43,7 @@ export function deliveryDescription(shipment, today = new Date(), timeZone, deli
     const last = calendarDate(end, today, timeZone);
     if (first !== "date not reported" && last !== "date not reported" && Date.parse(end) >= Date.parse(start)) {
       const range = first === last ? first : `${first} – ${last}`;
-      return { label, value: range, summary: `Expected ${range}` };
+      return { label, reported: true, value: range, summary: `Expected ${range}` };
     }
   }
   const report = tracking?.delivery_date;
@@ -53,12 +53,12 @@ export function deliveryDescription(shipment, today = new Date(), timeZone, deli
     if (first !== "date not reported" && last !== "date not reported" &&
         (report.kind !== "estimated_range" || Date.parse(report.end) >= Date.parse(report.start))) {
       const range = first === last ? first : `${first} – ${last}`;
-      return { label, value: range, summary: `${delivered ? "Delivered" : "Expected"} ${range}` };
+      return { label, reported: true, value: range, summary: `${delivered ? "Delivered" : "Expected"} ${range}` };
     }
   }
   if (delivered && shipment.status_override?.status === "delivered") {
     const date = calendarDate(shipment.status_override.set_at, today, timeZone);
-    if (date !== "date not reported") return { label, value: date, summary: `Delivered ${date}` };
+    if (date !== "date not reported") return { label, reported: true, value: date, summary: `Delivered ${date}` };
   }
-  return { label, value: "Not reported yet", summary: delivered ? "Delivery date not reported" : "Delivery date not reported yet" };
+  return { label, reported: false, value: "Not reported yet", summary: delivered ? "Delivery date not reported" : "No ETA yet" };
 }

@@ -54,9 +54,23 @@ try {
   await expect(metadata.getByText("Amazon", {exact:true})).toBeVisible();
   await expect(metadata.locator(".carrier-badge")).toHaveText("USPS");
   await expect(metadata.locator(".carrier-badge")).toHaveAttribute("data-brand", "usps");
+  const firstShipment = metadata.locator("..");
+  const merchant = metadata.getByText("Amazon", {exact:true});
+  const aboveTitle = await merchant.evaluate(node =>
+    node.getBoundingClientRect().bottom <= node.closest(".shipment").querySelector("h2").getBoundingClientRect().top);
+  expect(aboveTitle).toBe(true);
+  expect(await merchant.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(14);
+  await expect(firstShipment.locator(".shipment-date")).toHaveText("No ETA yet");
   const swiftx = cards.filter({has: page.getByRole("heading", {name: "page-two", exact: true})}).locator(".carrier-badge");
   await expect(swiftx).toHaveText("SwiftX");
   await expect(swiftx).toHaveAttribute("data-brand", "swiftx");
+  const imported = cards.filter({has: page.getByRole("heading", {name: "Amazon Basics dock", exact: true})});
+  await expect(imported.locator(".shipment-merchant")).toHaveText("Amazon");
+  const untitledMerchant = cards.filter({has: page.getByRole("heading", {name: "Parts: Blue", exact: true})});
+  await expect(untitledMerchant).toBeVisible();
+  await expect(untitledMerchant.locator(".shipment-merchant")).toHaveCount(0);
+  const markerOnly = cards.filter({has: page.getByRole("heading", {name: "Package", exact: true})});
+  await expect(markerOnly.locator(".shipment-merchant")).toHaveText("Supply Co.");
   const gate = Promise.withResolvers();
   await page.route("**/v1/packages?**", async request => {
     await gate.promise;
@@ -79,6 +93,16 @@ try {
   await page.locator("#summary").getByRole("button", {name: /active/i}).click();
   const directionTag = card => card.locator(".kit-row-status").getByText(/^(Inbound|Outbound)$/);
   await expect(directionTag(cards.first())).toHaveText(["Inbound"]);
+  const badgeColor = async badge => {
+    let color;
+    await expect.poll(async () => {
+      color = await badge.evaluate(node => getComputedStyle(node).backgroundColor);
+      return color;
+    }).toMatch(/.+/);
+    return color;
+  };
+  const directionFill = await badgeColor(directionTag(cards.first()));
+  expect(directionFill).not.toBe(await badgeColor(metadata.locator(".carrier-badge")));
   const destinations = directions.getByRole("link");
   await expect(destinations).toHaveText(["All", "Inbound", "Outbound", "Pickups"]);
   const originalViewport = page.viewportSize();
@@ -143,6 +167,14 @@ try {
   await expect(page.getByRole("button", {name: "Copy order reference", exact: true})).toBeVisible();
   await expect(page.locator("#detail-content")).toContainText("TESTPAGEONE123");
   await expect(page.locator("#detail-content")).toContainText("order-page-one");
+  await expect(page.locator("#detail-merchant")).toHaveText("Amazon");
+  await expect(page.locator("#detail-title")).toHaveText("page-one");
+  await expect(page.locator("#detail-content")).toContainText("Not reported yet");
+  expect(await badgeColor(page.locator(".detail-badges").getByText("Inbound", {exact:true}))).toBe(directionFill);
+  await page.getByRole("button", {name:"Edit", exact:true}).click();
+  await expect(page.locator("#edit-form input[name=title]")).toHaveValue("Amazon: aMaZoN: page-one");
+  await page.goBack();
+  await expect(page.locator("#editor")).toBeHidden();
   expect(page.url()).not.toContain("Tpageone1");
   await page.goBack();
   await expect(page.locator("#detail")).toBeHidden();
@@ -161,7 +193,9 @@ try {
   await expect(issue.locator(".carrier-badge")).toHaveText("UPS");
   await expect(issue.locator(".carrier-badge")).toHaveAttribute("data-brand", "ups");
   await expect(directionTag(issue)).toHaveText(["Outbound"]);
+  expect(await badgeColor(directionTag(issue))).toBe(directionFill);
   await issue.click();
+  expect(await badgeColor(page.locator(".detail-badges").getByText("Outbound", {exact:true}))).toBe(directionFill);
   await expect(page.locator("#connection")).toHaveAttribute("open", "");
   await page.goBack();
   await expect(issue).toBeFocused();
