@@ -68,7 +68,7 @@ async def inventory(hass: HomeAssistant, aiohttp_server, socket_enabled, monkeyp
         session=async_get_clientsession(hass),
     )
     monkeypatch.setattr(
-        "custom_components.packages.coordinator.is_hassio", lambda hass: True
+        "custom_components.packages._app_kit.backup.is_hassio", lambda hass: True
     )
     monkeypatch.setattr(
         "homeassistant.components.hassio.get_supervisor_client",
@@ -278,11 +278,11 @@ async def test_unavailable_backups_are_reported_honestly(
     elif failure == "timeout":
         inventory.delay = 0.03
         monkeypatch.setattr(
-            "custom_components.packages.coordinator._BACKUP_TIMEOUT_SECONDS", 0.01
+            "custom_components.packages._app_kit.backup._BACKUP_TIMEOUT_SECONDS", 0.01
         )
     else:
         monkeypatch.setattr(
-            "custom_components.packages.coordinator.is_hassio", lambda hass: False
+            "custom_components.packages._app_kit.backup.is_hassio", lambda hass: False
         )
     await setup_paired(hass, backend)
     report = json.loads(check_ins(backend)[0].body)
