@@ -3517,6 +3517,7 @@ async fn pickup_combined_app_kit_ui_uses_real_admission_and_durable_receipts() {
         let (app, creates) = pickup_app(false).await;
         for key in ["page-one", "page-two"] {
             let mut shipment = input(key);
+            shipment.merchant = Some("Amazon".into());
             shipment.order_reference = Some(format!("order-{key}"));
             app.store
                 .create(shipment, "owner", key, None)
@@ -3525,6 +3526,7 @@ async fn pickup_combined_app_kit_ui_uses_real_admission_and_durable_receipts() {
         }
         let mut outbound = input("Carrier review");
         outbound.direction = Direction::Outbound;
+        outbound.tracking.carrier = Some("UPS".parse().unwrap());
         let shipment = app
             .store
             .create(outbound, "owner", "carrier-review", None)

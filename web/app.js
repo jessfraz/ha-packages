@@ -1,7 +1,7 @@
 import { waitForConnection } from "./connection.js?v=__HA_APP_ASSET_ID__";
 import { ApiError } from "./api-error.js?v=__HA_APP_ASSET_ID__";
 import { calendarDate, deliveryDescription } from "./dates.js?v=__HA_APP_ASSET_ID__";
-import { carrierLabel, carrierOptionLabel, providerNames, trackingLinks } from "./parcel-links.js?v=__HA_APP_ASSET_ID__";
+import { carrierLabel, carrierOptionLabel, carrierPresentation, providerNames, trackingLinks } from "./parcel-links.js?v=__HA_APP_ASSET_ID__";
 import { installPickups } from "./pickups.js?v=__HA_APP_ASSET_ID__";
 import { installAmazonSettings } from "./amazon-settings.js?v=__HA_APP_ASSET_ID__";
 import { shell } from "./shell.js?v=__HA_APP_ASSET_ID__";
@@ -698,11 +698,13 @@ async function load(append = false) {
       });
       row.dataset.tone = shipmentTones[shipment.status] ?? "neutral";
       const copy = element("div", undefined, "kit-row-copy");
-      const description = [shipment.merchant, carrierLabel(shipment.tracking.carrier)]
-        .filter(Boolean)
-        .join(" · ");
-      copy.append(element("h2", shipment.title));
-      if (description) copy.append(element("p", description));
+      const metadata = element("p", undefined, "shipment-meta");
+      if (shipment.merchant) metadata.append(element("span", shipment.merchant));
+      const carrier = carrierPresentation(shipment.tracking.carrier);
+      const carrierBadge = element("span", carrier.label, "kit-status-badge carrier-badge");
+      carrierBadge.dataset.brand = carrier.brand;
+      metadata.append(carrierBadge);
+      copy.append(element("h2", shipment.title), metadata);
       copy.append(element("p", deliveryDescription(shipment, new Date(), deliveryTimeZone, view === "delivered_today").summary, "shipment-date"));
       const badges = shipmentBadges(shipment, "shipment-badges kit-row-status");
       row.replaceChildren(copy, badges);

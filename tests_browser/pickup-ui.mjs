@@ -50,6 +50,10 @@ try {
   const directions = page.getByRole("navigation", { name: "Packages" });
   const cards = page.locator("#list .shipment");
   await expect(cards.first()).toBeVisible();
+  const metadata = cards.first().locator(".shipment-meta");
+  await expect(metadata.getByText("Amazon", {exact:true})).toBeVisible();
+  await expect(metadata.locator(".carrier-badge")).toHaveText("USPS");
+  await expect(metadata.locator(".carrier-badge")).toHaveAttribute("data-brand", "usps");
   const gate = Promise.withResolvers();
   await page.route("**/v1/packages?**", async request => {
     await gate.promise;
@@ -126,6 +130,8 @@ try {
   await expect(page.getByRole("searchbox")).toHaveValue("");
   const issue = page.locator("#list .shipment");
   await expect(issue).toContainText("Carrier review");
+  await expect(issue.locator(".carrier-badge")).toHaveText("UPS");
+  await expect(issue.locator(".carrier-badge")).toHaveAttribute("data-brand", "ups");
   await expect(directionTag(issue)).toHaveText(["Outbound"]);
   await issue.click();
   await expect(page.locator("#connection")).toHaveAttribute("open", "");
