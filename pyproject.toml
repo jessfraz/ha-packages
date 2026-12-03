@@ -11,7 +11,7 @@ dev = [
   "aiohasupervisor==0.11.0",
   "gazetteer-matcher==1.2.0",
   "hassil==3.12.1",
-  "home-assistant-frontend==20261028.8",
+  "home-assistant-frontend==20261125.1",
   "home-assistant-intents==2026.10.27",
   "pytest-homeassistant==2026.11.2",
   "ruff==0.17.6",
