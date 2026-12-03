@@ -2,11 +2,10 @@
 
 import asyncio
 from collections.abc import Mapping
-from uuid import UUID
 
 import probatio as vol
 from aiohttp import ClientError
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.hassio import is_hassio
 from homeassistant.helpers.selector import (
@@ -16,6 +15,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
+from ._app_kit.discovery import DiscoveredAppFlow
 from .client import (
     InvalidBackendURL,
     PackagesClient,
@@ -32,13 +32,10 @@ from .const import (
 )
 
 
-class PackagesConfigFlow(ConfigFlow, domain=DOMAIN):
+class PackagesConfigFlow(DiscoveredAppFlow, domain=DOMAIN):
     """Keep app credentials on the authenticated Supervisor-to-Core path."""
 
     VERSION = 1
-
-    def __init__(self) -> None:
-        self._discovered: dict[str, str] | None = None
 
     async def async_step_user(
         self, user_input: dict[str, str] | None = None
@@ -92,46 +89,6 @@ class PackagesConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="app", data_schema=vol.Schema({}), errors={"base": error}
         )
-
-    async def async_step_hassio(
-        self, discovery_info: HassioServiceInfo
-    ) -> ConfigFlowResult:
-        """Stage trusted Supervisor discovery; confirmation precedes probing."""
-        if not isinstance(discovery_info, HassioServiceInfo):
-            return self.async_abort(reason="invalid_discovery")
-        config = discovery_info.config
-        if not isinstance(config, dict):
-            return self.async_abort(reason="invalid_discovery")
-        backend_url = config.get(CONF_BACKEND_URL)
-        token = config.get(CONF_TOKEN)
-        if (
-            not isinstance(backend_url, str)
-            or not isinstance(token, str)
-            or not token
-            or any(character.isspace() for character in token)
-            or not isinstance(discovery_info.slug, str)
-            or not discovery_info.slug
-        ):
-            return self.async_abort(reason="invalid_discovery")
-        try:
-            backend_url = normalize_backend_url(backend_url)
-            unique_id = UUID(discovery_info.uuid).hex
-        except ValueError, TypeError, AttributeError:
-            return self.async_abort(reason="invalid_discovery")
-        await self.async_set_unique_id(unique_id)
-        if self.source == SOURCE_REAUTH:
-            self._abort_if_unique_id_mismatch()
-        else:
-            self._abort_if_unique_id_configured()
-            if self._async_current_entries():
-                return self.async_abort(reason="single_instance_allowed")
-        self._discovered = {
-            CONF_BACKEND_URL: backend_url,
-            CONF_TOKEN: token,
-            CONF_ADDON_SLUG: discovery_info.slug,
-        }
-        self.context["title_placeholders"] = {"name": discovery_info.name}
-        return await self.async_step_hassio_confirm()
 
     async def async_step_hassio_confirm(
         self, user_input: dict[str, object] | None = None

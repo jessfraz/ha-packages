@@ -1611,6 +1611,19 @@ fn static_response(
     static_response_with_cache(content, content_type, "no-store")
 }
 
+fn app_asset(
+    request: &RequestContext<Arc<Context>>,
+    content: &'static str,
+    mime: &'static str,
+) -> Result<Response<Body>, HttpError> {
+    ingress_access(request)?;
+    static_response_with_cache(
+        content,
+        mime,
+        ha_app_ui::cache_control_for(env!("HA_APP_ASSET_ID"), request.request.uri().query()),
+    )
+}
+
 fn static_response_with_cache(
     content: impl Into<Body>,
     content_type: &'static str,
@@ -1635,7 +1648,7 @@ async fn index(request: RequestContext<Arc<Context>>) -> Result<Response<Body>, 
         })
         .collect();
     static_response(
-        ha_app_ui::version_asset_links(include_str!("../web/index.html"))
+        ha_app_ui::web_asset!("index.html")
             .replace("<!-- POSTAL_STATES -->", &states)
             .replace(
                 "data-home-assistant=\"false\"",
@@ -1652,17 +1665,17 @@ async fn index(request: RequestContext<Arc<Context>>) -> Result<Response<Body>, 
 async fn connection_script(
     request: RequestContext<Arc<Context>>,
 ) -> Result<Response<Body>, HttpError> {
-    ingress_access(&request)?;
-    static_response(
-        include_str!("../web/connection.js"),
+    app_asset(
+        &request,
+        ha_app_ui::web_asset!("connection.js"),
         "text/javascript; charset=utf-8",
     )
 }
 #[endpoint {method=GET,path="/app.js",tags=["web"]}]
 async fn script(request: RequestContext<Arc<Context>>) -> Result<Response<Body>, HttpError> {
-    ingress_access(&request)?;
-    static_response(
-        ha_app_ui::version_asset_links(include_str!("../web/app.js")),
+    app_asset(
+        &request,
+        ha_app_ui::web_asset!("app.js"),
         "text/javascript; charset=utf-8",
     )
 }
@@ -1686,17 +1699,17 @@ async fn kit_style(request: RequestContext<Arc<Context>>) -> Result<Response<Bod
 }
 #[endpoint {method=GET,path="/shell.js",tags=["web"]}]
 async fn shell_script(request: RequestContext<Arc<Context>>) -> Result<Response<Body>, HttpError> {
-    ingress_access(&request)?;
-    static_response(
-        ha_app_ui::version_asset_links(include_str!("../web/shell.js")),
+    app_asset(
+        &request,
+        ha_app_ui::web_asset!("shell.js"),
         "text/javascript; charset=utf-8",
     )
 }
 #[endpoint {method=GET,path="/dates.js",tags=["web"]}]
 async fn date_script(request: RequestContext<Arc<Context>>) -> Result<Response<Body>, HttpError> {
-    ingress_access(&request)?;
-    static_response(
-        include_str!("../web/dates.js"),
+    app_asset(
+        &request,
+        ha_app_ui::web_asset!("dates.js"),
         "text/javascript; charset=utf-8",
     )
 }
@@ -1704,9 +1717,9 @@ async fn date_script(request: RequestContext<Arc<Context>>) -> Result<Response<B
 async fn parcel_links_script(
     request: RequestContext<Arc<Context>>,
 ) -> Result<Response<Body>, HttpError> {
-    ingress_access(&request)?;
-    static_response(
-        include_str!("../web/parcel-links.js"),
+    app_asset(
+        &request,
+        ha_app_ui::web_asset!("parcel-links.js"),
         "text/javascript; charset=utf-8",
     )
 }
@@ -1714,9 +1727,9 @@ async fn parcel_links_script(
 async fn pickups_javascript(
     request: RequestContext<Arc<Context>>,
 ) -> Result<Response<Body>, HttpError> {
-    ingress_access(&request)?;
-    static_response(
-        include_str!("../web/pickups.js"),
+    app_asset(
+        &request,
+        ha_app_ui::web_asset!("pickups.js"),
         "text/javascript; charset=utf-8",
     )
 }
@@ -1725,9 +1738,9 @@ async fn pickups_javascript(
 async fn amazon_settings_script(
     request: RequestContext<Arc<Context>>,
 ) -> Result<Response<Body>, HttpError> {
-    ingress_access(&request)?;
-    static_response(
-        include_str!("../web/amazon-settings.js"),
+    app_asset(
+        &request,
+        ha_app_ui::web_asset!("amazon-settings.js"),
         "text/javascript; charset=utf-8",
     )
 }
@@ -1735,16 +1748,19 @@ async fn amazon_settings_script(
 async fn api_error_script(
     request: RequestContext<Arc<Context>>,
 ) -> Result<Response<Body>, HttpError> {
-    ingress_access(&request)?;
-    static_response(
-        include_str!("../web/api-error.js"),
+    app_asset(
+        &request,
+        ha_app_ui::web_asset!("api-error.js"),
         "text/javascript; charset=utf-8",
     )
 }
 #[endpoint {method=GET,path="/style.css",tags=["web"]}]
 async fn style(request: RequestContext<Arc<Context>>) -> Result<Response<Body>, HttpError> {
-    ingress_access(&request)?;
-    static_response(include_str!("../web/style.css"), "text/css; charset=utf-8")
+    app_asset(
+        &request,
+        ha_app_ui::web_asset!("style.css"),
+        "text/css; charset=utf-8",
+    )
 }
 
 pub fn description() -> Result<ApiDescription<Arc<Context>>> {

@@ -68,9 +68,29 @@ try {
   await expect(page.locator("#list")).not.toBeEmpty();
   await expect(page.locator("#list")).toHaveAttribute("aria-busy", "false");
   await snapshot("package-search");
+  // Use the server's real cursors with one result per page.
+  const paginate = async route => {
+    const url = new URL(route.request().url());
+    url.searchParams.set("limit", "1");
+    await route.continue({url: url.href});
+  };
+  await page.route("**/v1/packages?**", paginate);
+  await page.getByRole("button", {name: "Refresh package list", exact: true}).click();
+  await expect(page.locator("#list .shipment")).toHaveCount(1);
+  await page.locator("#more").click();
+  await expect(page.locator("#list .shipment")).toHaveCount(2);
+  const second = page.locator("#list .shipment").nth(1);
+  const secondTitle = await second.locator("h2").innerText();
+  await second.focus();
+  const retained = await second.elementHandle();
   const readsBeforeRefresh = packageReads;
   await page.clock.fastForward(31_000);
   await expect.poll(() => packageReads).toBeGreaterThan(readsBeforeRefresh);
+  await expect(page.locator("#list")).toHaveAttribute("aria-busy", "false");
+  await expect(second.locator("h2")).toHaveText(secondTitle);
+  expect(await retained.evaluate(row => row === document.activeElement)).toBe(true);
+  await retained.dispose();
+  await page.unroute("**/v1/packages?**", paginate);
   await page.getByRole("button", { name: "Schedule pickup", exact: true }).click();
   await expect(page.locator("#pickup-schedule-dialog")).toBeVisible();
   await expect(page.locator("#dashboard")).toBeVisible();

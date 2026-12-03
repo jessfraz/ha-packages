@@ -3515,6 +3515,12 @@ async fn pickup_ui_uses_configured_carriers_and_invalidates_plans_on_configurati
 async fn pickup_combined_app_kit_ui_uses_real_admission_and_durable_receipts() {
     for variant in ["desktop-light", "mobile-dark"] {
         let (app, creates) = pickup_app(false).await;
+        for key in ["page-one", "page-two"] {
+            app.store
+                .create(input(key), "owner", key, None)
+                .await
+                .unwrap();
+        }
         let manager = app.pickup_manager.clone();
         let (stop, rx) = tokio::sync::watch::channel(false);
         let worker = tokio::spawn(async move {
