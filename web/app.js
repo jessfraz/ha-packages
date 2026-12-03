@@ -40,6 +40,7 @@ let appliedSearch = "";
 let shownDeliveryWindow = null;
 let deliveryTimeZone;
 let activeDirection = "inbound";
+let activeView = "active";
 let activePage = "packages";
 let routeGeneration = 0;
 let applyingRoute = false;
@@ -154,10 +155,10 @@ function manuallyCompleted(shipment) {
   return ["delivered", "return_to_sender", "cancelled"].includes(shipment.status_override?.status);
 }
 
-function shipmentBadges(shipment, className) {
+function shipmentBadges(shipment, className, includeDirection = true) {
   const badges = element("div", undefined, className);
   const direction = shipment.direction === "outbound" ? "outbound" : "inbound";
-  badges.append(element("span", direction === "inbound" ? "Inbound" : "Outbound", `badge direction-${direction}`));
+  if (includeDirection) badges.append(element("span", direction === "inbound" ? "Inbound" : "Outbound", "direction-label"));
   badges.append(statusBadge(shipment.status));
   if (shipment.sync.last_error) {
     const configuration = configurationIssue(shipment.sync);
@@ -174,7 +175,17 @@ function shipmentBadges(shipment, className) {
   return badges;
 }
 
-const routeViews = new Set([...byId("view").options].map(option => option.value));
+const metricLabels = {
+  active: "Active", out_for_delivery: "Out for delivery", delivered: "Delivered", exceptions: "Exceptions",
+};
+const routeViews = new Set([...Object.keys(metricLabels), ...[...byId("view").options].map(option => option.value).filter(Boolean)]);
+function setView(view) {
+  activeView = view;
+  byId("view").value = Object.hasOwn(metricLabels, view) ? "" : view;
+}
+function viewForDirection(direction) {
+  return activeView === "tracking_issues" && direction !== "all" ? "active" : activeView;
+}
 const shipmentRouteId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const choices = {
   direction: new Set(["all", "inbound", "outbound"]), view: routeViews,
@@ -250,7 +261,7 @@ function writeRoute(changes, replace = false, dismiss = false) {
     else params.set(key, value);
   }
   if (!params.has("direction")) params.set("direction", activeDirection);
-  if (!params.has("view")) params.set("view", byId("view").value);
+  if (!params.has("view")) params.set("view", activeView);
   writingRoute = true;
   try {
     if (dismiss) return navigation.backTo(cleanRoute(params));
@@ -266,13 +277,14 @@ function userNavigation() {
 
 function saveListRoute() {
   userNavigation();
-  writeRoute({ page: null, direction: activeDirection, view: byId("view").value });
+  writeRoute({ page: null, direction: activeDirection, view: activeView });
 }
 
 function updateNavigation() {
   document.querySelector(".wordmark").href = navigation.url(new URLSearchParams({ direction: "inbound", view: "active" }));
   for (const button of byId("directions").querySelectorAll("a")) {
-    const params = new URLSearchParams({ direction: button.dataset.direction ?? activeDirection, view: byId("view").value });
+    const direction = button.dataset.direction ?? activeDirection;
+    const params = new URLSearchParams({ direction, view: viewForDirection(direction) });
     if (button.id === "show-pickups") params.set("page", "pickups");
     button.href = navigation.url(params);
     const current = activePage === "pickups" ? button.id === "show-pickups"
@@ -284,6 +296,7 @@ function updateNavigation() {
 
 function selectPage(page) {
   activePage = page === "pickups" && pickups.available() ? "pickups" : "packages";
+  byId("add").hidden = activePage === "pickups";
   updateNavigation();
   if (activePage === "pickups") {
     clearTimeout(refreshTimer);
@@ -297,17 +310,16 @@ async function applyRoute(initial = false) {
   const generation = ++routeGeneration;
   applyingRoute = false;
   const params = route();
-  const direction = params.size === 0 ? "inbound"
+  const view = routeViews.has(params.get("view")) ? params.get("view") : "active";
+  const direction = view === "tracking_issues" ? "all" : params.size === 0 ? "inbound"
     : ["inbound", "outbound"].includes(params.get("direction")) ? params.get("direction") : "all";
-  const requestedView = params.get("view") || "active";
-  const view = [...byId("view").options].some(option => option.value === requestedView) ? requestedView : "active";
-  if (params.size === 0 || hasLegacySearch()) writeRoute({ direction, view }, true);
-  const search = appliedSearch;
-  const changed = direction !== activeDirection || view !== byId("view").value || search !== appliedSearch;
+  if (params.size === 0 || hasLegacySearch() || (view === "tracking_issues" && params.get("direction") !== "all"))
+    writeRoute({ direction, view }, true);
+  const changed = direction !== activeDirection || view !== activeView;
   activeDirection = direction;
-  byId("view").value = view;
-  appliedSearch = search;
-  byId("query").value = search;
+  setView(view);
+  if (view === "tracking_issues" && changed) appliedSearch = "";
+  byId("query").value = appliedSearch;
   applyingRoute = true;
   try {
     const pickupPage = params.get("page") === "pickups" && pickups.available();
@@ -413,7 +425,7 @@ function renderServiceStatus(system, checked) {
     : "Configure a tracking provider before adding packages or changing tracking. Existing records remain available.";
   const status = [
     system.provider_enabled
-      ? `${system.pending_syncs} tracking checks scheduled · ${system.sync_errors} tracking issues`
+      ? `${system.pending_syncs} tracking checks scheduled`
       : "Tracking provider not configured",
   ];
   if (checked)
@@ -549,18 +561,21 @@ async function refreshInstallation(generation, signal) {
   }
 }
 
+function selectShipmentView(view) {
+  setView(view);
+  if (view === "tracking_issues") {
+    activeDirection = "all";
+    appliedSearch = "";
+    byId("query").value = "";
+  }
+  saveListRoute();
+  void guarded(() => load())();
+}
+
 const shipmentFilters = createStatusFilterGroup(byId("summary"), {
   label: "Filter packages by status",
-  onSelect: id => {
-    byId("view").value = id;
-    if (id === "tracking_issues") {
-      activeDirection = "all";
-      appliedSearch = "";
-      byId("query").value = "";
-    }
-    saveListRoute();
-    load().catch(error => notice(error.message, true));
-  },
+  presentation: "metrics",
+  onSelect: selectShipmentView,
 });
 
 async function load(append = false) {
@@ -575,7 +590,7 @@ async function load(append = false) {
   byId("refresh").textContent = "Refreshing…";
   byId("list").setAttribute("aria-busy", "true");
   const generation = append ? listGeneration : ++listGeneration;
-  const view = byId("view").value;
+  const view = activeView;
   const search = appliedSearch;
   const previousWindow = view === "delivered_today" ? shownDeliveryWindow : null;
   if (!append && JSON.stringify([activeDirection, view, search, previousWindow]) !== listScope) {
@@ -646,12 +661,15 @@ async function load(append = false) {
     renderServiceStatus(system, true);
     updateNavigation();
     shipmentFilters.update([
-      { id: "active", label: "Active", count: summary.active, tone: "info" },
-      { id: "out_for_delivery", label: "Out for delivery", count: summary.out_for_delivery, tone: "warning" },
-      { id: "delivered", label: "Delivered", count: summary.delivered, tone: "success" },
-      { id: "exceptions", label: "Exceptions", count: summary.exceptions, tone: "danger" },
-      { id: "tracking_issues", label: "Tracking issues", description: "All directions", count: system.sync_errors, tone: system.sync_errors ? "danger" : "neutral" },
+      { id: "active", label: metricLabels.active, count: summary.active, tone: "info" },
+      { id: "out_for_delivery", label: metricLabels.out_for_delivery, count: summary.out_for_delivery, tone: "warning" },
+      { id: "delivered", label: metricLabels.delivered, count: summary.delivered, tone: "success" },
+      { id: "exceptions", label: metricLabels.exceptions, count: summary.exceptions, tone: "danger" },
     ], view);
+    const issues = byId("tracking-issues");
+    issues.hidden = !system.sync_errors;
+    issues.textContent = `${system.sync_errors} tracking ${system.sync_errors === 1 ? "issue" : "issues"} · All directions`;
+    issues.setAttribute("aria-pressed", String(view === "tracking_issues"));
 
     const list = byId("list");
     const focused = document.activeElement;
@@ -665,33 +683,27 @@ async function load(append = false) {
       retained.add(shipment.id);
       let row = existing.get(shipment.id);
       if (!row) {
-        row = element("button", undefined, "shipment kit-status-row");
+        row = element("a", undefined, "shipment kit-status-row kit-record-row");
         row.dataset.shipmentId = shipment.id;
         nextFocus ??= row;
-        row.addEventListener("click", guarded(async () => {
-          userNavigation();
-          const connection = row.dataset.trackingIssue === "true";
-          const generation = await show(shipment.id, false, connection ? "connection" : null);
-          if (connection && currentDetail(shipment.id, generation)) {
-            byId("connection").open = true;
-            byId("connection").scrollIntoView({ block: "start" });
-          }
-        }));
       }
-      row.dataset.trackingIssue = String(Boolean(shipment.sync.last_error));
+      navigation.bindLink(row, () => {
+        const params = route();
+        params.set("shipment", shipment.id);
+        params.delete("edit");
+        if (shipment.sync.last_error) params.set("section", "connection");
+        else params.delete("section");
+        return params;
+      });
       row.dataset.tone = shipmentTones[shipment.status] ?? "neutral";
-      const copy = element("div");
-      const description = [
-        shipment.merchant,
-        shipment.order_reference,
-      ]
+      const copy = element("div", undefined, "kit-row-copy");
+      const description = [shipment.merchant, carrierLabel(shipment.tracking.carrier)]
         .filter(Boolean)
         .join(" · ");
       copy.append(element("h2", shipment.title));
       if (description) copy.append(element("p", description));
-      copy.append(element("p", `${carrierLabel(shipment.tracking.carrier)} · ${shipment.tracking.number}`, "shipment-tracking"));
       copy.append(element("p", deliveryDescription(shipment, new Date(), deliveryTimeZone, view === "delivered_today").summary, "shipment-date"));
-      const badges = shipmentBadges(shipment, "shipment-badges");
+      const badges = shipmentBadges(shipment, "shipment-badges kit-row-status", activeDirection === "all");
       row.replaceChildren(copy, badges);
       if (!append || !existing.has(shipment.id)) {
         const current = list.children.item(position++);
@@ -704,17 +716,17 @@ async function load(append = false) {
       }
     }
     if (ownedFocus && document.activeElement !== focused)
-      (focused.isConnected ? focused : list.querySelector("button") ?? byId("view")).focus({preventScroll: true});
+      (focused.isConnected ? focused : list.querySelector(".shipment") ?? byId("view")).focus({preventScroll: true});
     if (!list.children.length) {
       const empty = element("div", undefined, "empty");
       const messages = {
         active: [
           "No active packages.",
-          "Add an expected delivery, or switch to All to review completed packages.",
+          "Choose Delivered to review completed packages.",
         ],
         delivered: [
           "No delivered packages yet.",
-          "Received a parcel? Open it from All and mark it delivered.",
+          "Open an active package to mark it delivered.",
         ],
         delivered_today: deliveryDay
           ? ["Nothing delivered today.", "Deliveries appear here when the carrier reports a delivery or you confirm one."]
@@ -734,7 +746,7 @@ async function load(append = false) {
       const [heading, description] = search && !(view === "delivered_today" && !deliveryDay)
         ? [
             "No packages match your search.",
-            "Try a different title, merchant, or order reference in this view.",
+            "Try another title, merchant, order reference, or tracking number.",
           ]
         : messages[view];
       empty.append(element("h2", heading), element("p", description));
@@ -753,6 +765,14 @@ async function load(append = false) {
       }
       list.append(empty);
     }
+    const count = list.querySelectorAll("[data-shipment-id]").length;
+    const noun = count === 1 && !visible.nextPage ? "package" : "packages";
+    const descriptions = {
+      active: `active ${noun}`, delivered: `delivered ${noun}`, archived: `archived ${noun}`,
+      out_for_delivery: `${noun} out for delivery`, delivered_today: `${noun} delivered today`,
+      exceptions: `${noun} with delivery exceptions`, tracking_issues: `${noun} with tracking issues`,
+    };
+    byId("result-count").textContent = `${count}${visible.nextPage ? "+" : ""} ${descriptions[view] ?? noun}${search ? " matching your search" : ""}`;
     nextPage = visible.nextPage;
     byId("more").hidden = !nextPage;
   } catch (error) {
@@ -812,8 +832,6 @@ function renderInstallation(report) {
     : "Checks passed";
   const installation = byId("installation");
   installationNeedsAttention = attention > 0;
-  if (attention > 0) byId("dashboard").insertBefore(installation, byId("summary"));
-  else byId("management").insertBefore(installation, byId("agent-access"));
   installation.hidden = false;
   if (!installationInitialized) {
     const params = route();
@@ -1169,6 +1187,7 @@ function dateLabel(value, fallback = "Not reported") {
   if (value == null || value === "") return fallback;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? fallback : date.toLocaleString([], {
+    year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
     month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   });
 }
@@ -1189,7 +1208,7 @@ function renderCarrierHistory(tracking, provider) {
     item.dataset.tone = shipmentTones[event.status] ?? "neutral";
     const heading = element("div", undefined, "event-heading");
     heading.append(statusBadge(event.status));
-    const time = element("time", dateLabel(event.datetime, "Time not reported"));
+    const time = element(event.datetime ? "time" : "span", dateLabel(event.datetime, "Time not reported"));
     if (event.datetime) time.dateTime = event.datetime;
     heading.append(time);
     item.append(heading);
@@ -1242,10 +1261,6 @@ async function show(id, preserveView = false, section = route().get("section")) 
   const hero = element("div", undefined, "detail-hero");
   const badges = shipmentBadges(shipment, "detail-badges");
   hero.append(badges);
-  const tracking = element("p", undefined, "detail-tracking");
-  tracking.append(element("strong", carrierLabel(shipment.tracking.carrier)),
-    element("span", shipment.tracking.number));
-  hero.append(tracking);
   const links = element("div", undefined, "tracking-links");
   for (const [label, url] of trackingLinks(shipment)) {
     const link = element("a", `${label} ↗`);
@@ -1257,19 +1272,40 @@ async function show(id, preserveView = false, section = route().get("section")) 
   if (links.children.length) hero.append(links);
   content.append(hero);
 
-  const overview = element("div", undefined, "detail-overview");
-  const fact = (label, value) => {
-    const card = element("div", undefined, "detail-fact");
-    card.append(element("span", label), element("strong", value));
-    overview.append(card);
+  const overview = element("dl", undefined, "kit-detail-list");
+  const copyStatus = element("p", undefined, "muted");
+  copyStatus.setAttribute("role", "status");
+  const fact = (label, value, copyable = false) => {
+    const field = element("dd");
+    const text = element("span", value);
+    field.append(text);
+    if (copyable) {
+      const copy = element("button", "Copy", "quiet copy-reference");
+      copy.type = "button";
+      copy.setAttribute("aria-label", `Copy ${label.toLowerCase()}`);
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          copyStatus.textContent = `${label} copied.`;
+        } catch {
+          const selection = getSelection();
+          if (selection) selection.selectAllChildren(text);
+          copyStatus.textContent = `Use your device’s Copy command for the ${label.toLowerCase()}.`;
+        }
+      });
+      field.append(copy);
+    }
+    overview.append(element("dt", label), field);
   };
   const delivery = deliveryDescription(shipment, new Date(), deliveryTimeZone);
   fact(delivery.label, delivery.value);
+  fact("Carrier", carrierLabel(shipment.tracking.carrier));
+  fact("Tracking number", shipment.tracking.number, true);
+  if (shipment.merchant) fact("Merchant", shipment.merchant);
+  if (shipment.order_reference) fact("Order reference", shipment.order_reference, true);
   fact("Signature", signatureLabel(shipment));
   if (shipment.carrier_tracking?.signed_by) fact("Signed by", shipment.carrier_tracking.signed_by);
-  if (shipment.merchant) fact("Merchant", shipment.merchant);
-  if (shipment.order_reference) fact("Order reference", shipment.order_reference);
-  content.append(overview);
+  content.append(overview, copyStatus);
 
   if (shipment.status_override) {
     const correction = element("div", undefined, "correction-notice");
@@ -1279,7 +1315,7 @@ async function show(id, preserveView = false, section = route().get("section")) 
     content.append(correction);
   }
 
-  const provider = element("details", undefined, "detail-disclosure");
+  const provider = element("details", undefined, "kit-disclosure");
   provider.id = "connection";
   const configuration = configurationIssue(shipment.sync);
   const configured = enabledProviders.has(shipment.sync.provider);
@@ -1313,7 +1349,7 @@ async function show(id, preserveView = false, section = route().get("section")) 
     }
     provider.append(issue);
   }
-  const fields = element("dl", undefined, "shipment-details");
+  const fields = element("dl", undefined, "kit-detail-list");
   const detail = (label, value) => fields.append(element("dt", label), element("dd", value));
   detail("Provider", providerNames[shipment.sync.provider] || "Tracking provider");
   detail("Registration", shipment.sync.registration_state === "registered" ? "Registered" : manuallyCompleted(shipment) ? "Not registered; tracking stopped" : shipment.sync.registration_state === "configuration_required" ? "Configuration required; saved locally" : shipment.sync.registration_state === "rejected" ? "Needs attention; review provider error" : "Pending registration; saved locally");
@@ -1331,7 +1367,7 @@ async function show(id, preserveView = false, section = route().get("section")) 
 
   byId("sources").replaceChildren();
   if (shipment.sources.length) {
-    const sources = element("details", undefined, "detail-disclosure");
+    const sources = element("details", undefined, "kit-disclosure");
     sources.id = "source-details";
     sources.append(element("summary", `Sources (${shipment.sources.length})`));
     for (const source of shipment.sources)
@@ -1420,14 +1456,15 @@ async function loadEvents() {
     if (!currentDetail(id, generation)) return;
     for (const event of page.items) {
       const actor = Object.hasOwn(providerNames, event.actor_id) ? providerNames[event.actor_id] : event.actor_id;
-      const item = element("li", `${event.detail} · ${actor}`);
-      const time = element("time", new Date(event.at).toLocaleString());
+      const item = element("li");
+      item.append(element("strong", event.detail), element("span", actor, "event-actor"));
+      const time = element("time", dateLabel(event.at));
       time.dateTime = event.at;
       item.append(time);
       if (event.snapshot) {
         const snapshot = event.snapshot;
-        const details = element("details", undefined, "history-snapshot");
-        const fields = element("dl");
+        const details = element("details", undefined, "kit-disclosure");
+        const fields = element("dl", undefined, "kit-detail-list");
         const values = [
           ["Title", snapshot.title],
           ["Status", labels[snapshot.status]],
@@ -1517,8 +1554,9 @@ byId("query").addEventListener("input", guarded(() => {
 }));
 byId("view").addEventListener(
   "change",
-  guarded(() => { saveListRoute(); return load(); }),
+  () => selectShipmentView(byId("view").value),
 );
+byId("tracking-issues").addEventListener("click", () => selectShipmentView("tracking_issues"));
 byId("refresh").addEventListener("click", guarded(refreshDashboard));
 document.addEventListener("visibilitychange", () => {
   clearTimeout(refreshTimer);
@@ -1687,6 +1725,7 @@ for (const link of byId("directions").querySelectorAll("a")) {
       void guarded(() => selectPage("pickups"))();
     } else {
       activeDirection = link.dataset.direction;
+      setView(viewForDirection(activeDirection));
       saveListRoute();
       selectPage("packages");
       void guarded(() => load())();

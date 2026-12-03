@@ -21,7 +21,7 @@
             </g>
           </svg>
       </span>
-      <button id="schedule-pickup" class="quiet" type="button" hidden>Schedule pickup</button>
+      <button id="schedule-pickup" type="button" hidden>Schedule pickup</button>
       <button id="add">Add package</button>
     </header>
     <main>
@@ -45,21 +45,23 @@
           ></label
         ><button>Connect</button>
       </form>
-      <nav id="directions" class="direction-tabs" aria-label="Packages" hidden>
+      <nav id="directions" class="view-switch" aria-label="Packages" hidden>
         <a href="#direction=all" data-direction="all">All</a>
         <a href="#direction=inbound" data-direction="inbound" aria-current="page">Inbound</a>
         <a href="#direction=outbound" data-direction="outbound">Outbound</a>
         <a id="show-pickups" href="#page=pickups" hidden>Pickups</a>
       </nav>
       <section id="dashboard" hidden>
-        <div id="summary" class="summary" aria-label="Package summary"></div>
+        <h2 class="status-heading">Shipment status</h2>
+        <div id="summary" class="summary"></div>
+        <button id="tracking-issues" class="quiet global-issues" type="button" hidden></button>
         <div class="toolbar">
           <form id="search" role="search" aria-label="Package search">
-            <label class="sr-only" for="query">Search packages</label>
+            <label class="sr-only" for="query">Search title, merchant, order, or tracking number</label>
             <input
               id="query"
               type="search"
-              placeholder="Search title, merchant, or order"
+              placeholder="Search packages" maxlength="500"
             >
             <button type="submit" aria-label="Search" title="Search">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
@@ -68,16 +70,13 @@
             </button>
           </form>
           <label class="view-filter" for="view"
-            >View
+            >More views
             <select id="view">
-              <option value="active">Active</option>
-              <option value="out_for_delivery">Out for delivery</option>
-              <option value="delivered">Delivered</option>
+              <option value="" disabled selected>Choose a view</option>
               <option value="delivered_today">Delivered today</option>
-              <option value="exceptions">Exceptions</option>
-              <option value="tracking_issues">Tracking issues</option>
-              <option value="all">All</option>
+              <option value="all">All unarchived</option>
               <option value="archived">Archived</option>
+              <option value="tracking_issues">Tracking issues · All directions</option>
             </select>
           </label>
           <button id="refresh" class="quiet" aria-label="Refresh package list">
@@ -85,11 +84,12 @@
           </button>
         </div>
         <p id="view-note" class="view-note muted" role="status" hidden></p>
+        <p id="result-count" class="muted result-count" role="status"></p>
         <div id="list" class="packages"></div>
         <button id="more" hidden>Load more</button>
         <p id="health" class="muted" hidden></p>
         <div id="management">
-        <details id="installation" class="installation" hidden>
+        <details id="installation" class="installation kit-disclosure" hidden>
           <summary>Installation <span id="installation-summary"></span></summary>
           <div class="installation-heading">
             <p class="muted">Connection diagnostics and backup coverage. Package tracking updates run independently.</p>
@@ -99,7 +99,7 @@
           <p id="backup-date" class="muted"></p>
           <a href="https://github.com/jessfraz/ha-packages/blob/main/packages/DOCS.md" target="_blank" rel="noopener noreferrer">Installation and pairing instructions ↗</a>
         </details>
-        <details id="amazon" class="installation" hidden>
+        <details id="amazon" class="installation kit-disclosure" hidden>
           <summary>Amazon Account <span id="amazon-state" class="optional-label">Not connected</span></summary>
           <p id="amazon-description" class="muted"></p>
           <p id="amazon-check-note" class="muted"></p>
@@ -128,7 +128,7 @@
             <p id="amazon-deferred" class="muted"></p>
           </section>
         </details>
-        <details id="agent-access" class="installation" hidden>
+        <details id="agent-access" class="installation kit-disclosure" hidden>
           <summary>Agent access <span class="optional-label">Optional</span></summary>
           <p class="muted">Give each agent its own credential. Agents can read packages, add or edit records, and refresh tracking. They cannot make manual corrections, archive packages, or manage credentials.</p>
           <form id="agent-form" class="agent-form">
@@ -164,7 +164,7 @@
         <div class="pickup-heading">
           <p id="pickup-site-summary" class="muted"></p>
           <div class="header-actions">
-            <button id="pickup-setup-site" type="button">Set up pickup address</button>
+            <button id="pickup-setup-site" class="quiet" type="button">Set up pickup address</button>
           </div>
         </div>
         <p id="pickup-message" role="status" aria-live="polite"></p>
@@ -173,7 +173,7 @@
         <button id="pickup-reload" class="quiet" type="button">
           Refresh pickups
         </button>
-        <details id="pickup-settings" class="installation" hidden>
+        <details id="pickup-settings" class="installation kit-disclosure" hidden>
           <summary>Pickup settings</summary>
           <h3>Saved addresses</h3>
           <div id="pickup-addresses" class="pickup-addresses"></div>
@@ -536,11 +536,11 @@
       <section id="history" class="tracking-history" aria-labelledby="tracking-history-title">
         <h3 id="tracking-history-title">Tracking history</h3>
         <p id="carrier-history-note" class="muted"></p>
-        <ol id="carrier-events" class="carrier-timeline"></ol>
+        <ol id="carrier-events" class="kit-activity-feed"></ol>
       </section>
       <div id="actions" class="actions"></div>
       <p id="pickup-setup" class="muted" role="status" hidden></p>
-      <details id="correction" class="detail-disclosure">
+      <details id="correction" class="kit-disclosure">
         <summary>Correct package status</summary>
       <form id="override-form">
         <label
@@ -564,9 +564,9 @@
         ><button>Save correction</button>
       </form>
       </details>
-      <details id="activity" class="detail-disclosure">
+      <details id="activity" class="kit-disclosure">
       <summary>Record activity</summary>
-      <ol id="events"></ol>
+      <ol id="events" class="kit-activity-feed"></ol>
       <button id="more-events" hidden>More history</button>
       </details>
       <div id="sources"></div>

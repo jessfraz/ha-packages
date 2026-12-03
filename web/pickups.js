@@ -149,6 +149,7 @@ export function installPickups(
     field(form, "accept_fee").disabled = value;
   }
   function showPackages() {
+    opener.hidden = true;
     root.hidden = true;
     packages.hidden = false;
     clearTimer();
@@ -255,7 +256,7 @@ export function installPickups(
       editPlan();
     }
     capabilitiesKnown = true;
-    opener.hidden = !available();
+    opener.hidden = root.hidden || !available();
     fillCarriers();
     options.onCapabilitiesChanged?.(available());
   }
@@ -911,6 +912,7 @@ export function installPickups(
       if (!available()) return;
       packages.hidden = true;
       root.hidden = false;
+      opener.hidden = false;
       find("pickup-error").textContent = "";
       return load();
     },

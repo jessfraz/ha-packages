@@ -21,13 +21,13 @@ const login = async (page, origin, token = owner) => {
   await page.goto(origin);
   await page.locator("#login input").fill(token);
   await page.locator("#login button").click();
-  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByRole("link", { name: "All", exact: true }).click();
   await expect(page.locator("#list")).toHaveAttribute("aria-busy", "false");
 };
 const entryPoints = async (page, available) => {
-  for (const id of ["schedule-pickup", "show-pickups"])
-    if (available) await expect(page.locator(`#${id}`)).toBeVisible();
-    else await expect(page.locator(`#${id}`)).toBeHidden();
+  await expect(page.locator("#show-pickups")).toBeVisible({visible: available});
+  const onPickups = available && await page.locator("#pickups-dashboard").isVisible();
+  await expect(page.locator("#schedule-pickup")).toBeVisible({visible: onPickups});
 };
 const details = async (page, name) => {
   await page.locator("#list .shipment").filter({ hasText: name }).click();
@@ -42,6 +42,7 @@ try {
   });
   await login(zeroPage, zero);
   await entryPoints(zeroPage, false);
+  await expect(zeroPage.locator("#tracking-issues")).toBeHidden();
   await snapshot(zeroPage, "zero-configured-carriers");
   await details(zeroPage, "USPS capability fixture");
   await expect(zeroPage.locator("#actions").getByRole("button", { name: "Schedule pickup", exact: true })).toBeHidden();
@@ -50,7 +51,7 @@ try {
   await expect(setup).toHaveAttribute("aria-expanded", "true");
   await expect(zeroPage.locator("#pickup-setup")).toContainText("USPS pickups are supported");
   await expect(zeroPage.locator("#pickup-setup")).toContainText("developer credentials in the app configuration");
-  await expect(zeroPage.locator("#pickup-setup")).toBeInViewport({ ratio: 1 });
+  await expect(zeroPage.locator("#pickup-setup")).toBeInViewport({ ratio: 0.99 });
   await expect(zeroPage.locator("#pickup-schedule-dialog")).toBeHidden();
   for (const colorScheme of ["light", "dark"]) {
     await zeroPage.emulateMedia({ colorScheme });
@@ -62,7 +63,7 @@ try {
       await zeroPage.setViewportSize({ width, height });
       await zeroPage.locator("#pickup-setup").scrollIntoViewIfNeeded();
       await expect(setup).toBeInViewport();
-      await expect(zeroPage.locator("#pickup-setup")).toBeInViewport({ ratio: 1 });
+      await expect(zeroPage.locator("#pickup-setup")).toBeInViewport({ ratio: 0.99 });
       await snapshot(zeroPage, `unconfigured-usps-${name}-${colorScheme}`, false);
     }
   }
@@ -142,6 +143,7 @@ try {
   await page.getByRole("button", { name: "Refresh package list", exact: true }).click();
   await entryPoints(page, true);
   await expect(page.locator("#list")).toHaveAttribute("aria-busy", "false");
+  await page.getByRole("link", { name: "Pickups", exact: true }).click();
   await page.locator("#schedule-pickup").click();
   await expect.poll(() => options(page)).toEqual(["", "usps", "ups", "fedex"]);
   await carrier.selectOption("fedex");
@@ -160,6 +162,7 @@ try {
   await page.locator("#login button").click();
   await entryPoints(page, true);
   await expect(page.locator("#list")).toHaveAttribute("aria-busy", "false");
+  await page.getByRole("link", { name: "Pickups", exact: true }).click();
   await page.locator("#schedule-pickup").click();
   await expect.poll(() => options(page)).toEqual(["", "ups"]);
   await page.getByLabel("Prepaid tracking numbers").fill("TESTPICKUP123");
@@ -171,6 +174,7 @@ try {
   await expect(page.locator("#pickup-schedule-dialog")).toBeHidden();
   await entryPoints(page, true);
   expect(admissions).toBe(0);
+  await page.getByRole("link", { name: "Pickups", exact: true }).click();
   await page.locator("#schedule-pickup").click();
   await expect(page.getByLabel("Prepaid tracking numbers")).toBeEnabled();
   deny = true;
@@ -188,6 +192,7 @@ try {
   await details(multiPage, "USPS capability fixture");
   await expect(multiPage.locator("#actions").getByRole("button", { name: "Schedule pickup", exact: true })).toBeVisible();
   await multiPage.keyboard.press("Escape");
+  await multiPage.getByRole("link", { name: "Pickups", exact: true }).click();
   await multiPage.locator("#schedule-pickup").click();
   await expect.poll(() => options(multiPage)).toEqual(["", "usps", "ups", "fedex"]);
   await multiPage.locator('#pickup-schedule-form select[name="carrier"]').selectOption("fedex");

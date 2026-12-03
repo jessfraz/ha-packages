@@ -1677,6 +1677,8 @@ fn shipment_list_query(
             .push_bind(value)
             .push("))>0 OR instr(lower(coalesce(merchant,'')),lower(")
             .push_bind(value)
+            .push("))>0 OR instr(lower(tracking_number),lower(")
+            .push_bind(value)
             .push("))>0 OR instr(lower(coalesce(order_reference,'')),lower(")
             .push_bind(value)
             .push("))>0)");

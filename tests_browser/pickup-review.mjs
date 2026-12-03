@@ -18,7 +18,7 @@ try {
   await page.locator("#login").waitFor({ state: "visible" });
   await page.locator("#login input").fill(owner);
   await page.locator("#login button").click();
-  await page.getByRole("button", { name: "Pickups", exact: true }).click();
+  await page.getByRole("link", { name: "Pickups", exact: true }).click();
   await page
     .getByRole("button", { name: "Schedule pickup", exact: true })
     .click();
