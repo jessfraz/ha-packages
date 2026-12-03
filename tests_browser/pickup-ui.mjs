@@ -64,6 +64,7 @@ try {
   const swiftx = cards.filter({has: page.getByRole("heading", {name: "page-two", exact: true})}).locator(".carrier-badge");
   await expect(swiftx).toHaveText("SwiftX");
   await expect(swiftx).toHaveAttribute("data-brand", "swiftx");
+  await expect(metadata.locator(".carrier-badge")).toHaveCSS("background-color", "rgb(0, 75, 135)");
   const imported = cards.filter({has: page.getByRole("heading", {name: "Amazon Basics dock", exact: true})});
   await expect(imported.locator(".shipment-merchant")).toHaveText("Amazon");
   const untitledMerchant = cards.filter({has: page.getByRole("heading", {name: "Parts: Blue", exact: true})});
@@ -192,6 +193,7 @@ try {
   await expect(issue).toContainText("Carrier review");
   await expect(issue.locator(".carrier-badge")).toHaveText("UPS");
   await expect(issue.locator(".carrier-badge")).toHaveAttribute("data-brand", "ups");
+  const upsColor = await badgeColor(issue.locator(".carrier-badge"));
   await expect(directionTag(issue)).toHaveText(["Outbound"]);
   expect(await badgeColor(directionTag(issue))).toBe(directionFill);
   await issue.click();
@@ -206,6 +208,9 @@ try {
   await page.getByRole("link", { name: "Pickups", exact: true }).click();
   await expect(page.locator("#directions")).toBeVisible();
   await expect(page.locator("#show-pickups")).toHaveAttribute("aria-current", "page");
+  const enabledUps = page.getByRole("list", {name: "Enabled pickup carriers"}).getByRole("listitem").filter({hasText: "UPS"});
+  await expect(enabledUps).toHaveText("UPS");
+  await expect(enabledUps.locator(".carrier-badge")).toHaveCSS("background-color", upsColor);
   expect(new URL(page.url()).hash).toContain("page=pickups");
   await page.clock.fastForward(31_000);
   await page.getByRole("link", { name: "Inbound", exact: true }).click();

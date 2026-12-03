@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { carrierLabel, carrierPresentation, carrierTrackingUrl, providerTrackingUrl, trackingLinks } from "../web/parcel-links.js";
+import { carrierLabel, carrierOptionLabel, carrierPresentation, carrierTrackingUrl, providerTrackingUrl, trackingLinks } from "../web/parcel-links.js";
 
 const number = "SYNTHETIC123";
 const shipment = (carrier, provider = "aftership", tracking_url = null) => ({
@@ -8,10 +8,20 @@ const shipment = (carrier, provider = "aftership", tracking_url = null) => ({
 });
 
 test("a carrier brand does not invent a public tracking URL or color an unknown product", () => {
-  for (const [carrier, brand] of [["UspsShip", "usps"], ["UPSMailInnovations", "ups"], ["AmazonMcf", "amazon"], ["FedExCrossBorder", "fedex"], ["DHLPaket", "dhl"], ["SwiftX", "swiftx"]])
+  for (const [carrier, brand] of [["UspsShip", "usps"], ["UPSMailInnovations", "ups"], ["AmazonMcf", "amazon-shipping"], ["FedExCrossBorder", "fedex"], ["DHLPaket", "dhl"], ["SwiftX", "swiftx"]])
     assert.equal(carrierPresentation(carrier).brand, brand);
   for (const carrier of ["FedExCrossBorder", "DHLPaket", "UPSIparcel", "AmazonMws", "SwiftX"])
     assert.equal(carrierTrackingUrl({ carrier, number }), null);
+  for (const [code, brand] of [["Jitsu", "jitsu"], ["AxlehireV3", "jitsu"], ["GSO", "gls"], ["Tcc", "tcc"], ["DPDNL", "dpd"]]) {
+    assert.equal(carrierPresentation(code).brand, brand);
+    assert.equal(carrierTrackingUrl({carrier: code, number}), null);
+  }
+  assert.equal(carrierLabel("ColumbusLastMile"), "CDL Last Mile Solutions");
+  assert.equal(carrierLabel("AustraliaPost"), "Australia Post");
+  assert.equal(carrierLabel("CanadaPost"), "Canada Post");
+  assert.equal(carrierLabel("DPDNL"), "DPD Netherlands");
+  assert.equal(carrierLabel("DPDUK"), "DPD UK");
+  assert.equal(carrierOptionLabel("AxlehireV3"), "AxleHire (legacy Jitsu product)");
   assert.equal(carrierPresentation("UPSUnknownProduct").brand, "neutral");
   assert.equal(carrierPresentation("UPSUnknownProduct").label, "UPSUnknownProduct");
   assert.equal(carrierPresentation(null).brand, "neutral");
