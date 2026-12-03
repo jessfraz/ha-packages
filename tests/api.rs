@@ -3516,11 +3516,25 @@ async fn pickup_combined_app_kit_ui_uses_real_admission_and_durable_receipts() {
     for variant in ["desktop-light", "mobile-dark"] {
         let (app, creates) = pickup_app(false).await;
         for key in ["page-one", "page-two"] {
+            let mut shipment = input(key);
+            shipment.order_reference = Some(format!("order-{key}"));
             app.store
-                .create(input(key), "owner", key, None)
+                .create(shipment, "owner", key, None)
                 .await
                 .unwrap();
         }
+        let mut outbound = input("Carrier review");
+        outbound.direction = Direction::Outbound;
+        let shipment = app
+            .store
+            .create(outbound, "owner", "carrier-review", None)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE shipments SET last_error='Provider retry pending' WHERE id=?")
+            .bind(shipment.id.to_string())
+            .execute(app.store.pool())
+            .await
+            .unwrap();
         let manager = app.pickup_manager.clone();
         let (stop, rx) = tokio::sync::watch::channel(false);
         let worker = tokio::spawn(async move {

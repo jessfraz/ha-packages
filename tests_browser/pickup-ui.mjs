@@ -51,8 +51,44 @@ try {
   await activeFilter.press("Enter");
   await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
   await expect(activeFilter).toBeFocused();
-  await expect(activeFilter).toHaveCSS("text-decoration-line", "underline");
-  await expect(page.locator("#summary").getByRole("button", {name: /tracking issues.*all directions/i})).toBeVisible();
+  await expect(page.locator("#summary button")).toHaveCount(4);
+  await expect(activeFilter).toBeInViewport();
+  await expect(page.getByRole("button", {name: "Add package", exact: true})).toBeVisible();
+  await expect(page.locator("#schedule-pickup")).toBeHidden();
+  await expect(page.locator("#tracking-issues")).toHaveText("1 tracking issue · All directions");
+  await expect(page.locator("#view option:not(:disabled)")).toHaveText([
+    "Delivered today", "All unarchived", "Archived", "Tracking issues · All directions",
+  ]);
+  await page.getByRole("searchbox").fill("Tpageone1");
+  await page.getByRole("searchbox").press("Enter");
+  await expect(page.locator("#result-count")).toHaveText("1 active package matching your search");
+  const searchResult = page.locator("#list .shipment");
+  await expect(searchResult).toHaveAttribute("href", /shipment=/);
+  await expect(searchResult).not.toContainText("Inbound");
+  await expect(searchResult).not.toContainText("TESTPAGEONE123");
+  await expect(searchResult).not.toContainText("order-page-one");
+  await searchResult.press("Enter");
+  await expect(page.getByRole("button", {name: "Copy tracking number", exact: true})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Copy order reference", exact: true})).toBeVisible();
+  await expect(page.locator("#detail-content")).toContainText("TESTPAGEONE123");
+  await expect(page.locator("#detail-content")).toContainText("order-page-one");
+  expect(page.url()).not.toContain("Tpageone1");
+  await page.goBack();
+  await expect(page.locator("#detail")).toBeHidden();
+  await expect(searchResult).toBeFocused();
+  await page.locator("#tracking-issues").click();
+  await expect(page.locator("#view")).toHaveValue("tracking_issues");
+  await expect(page.locator('#directions [data-direction="all"]')).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("searchbox")).toHaveValue("");
+  const issue = page.locator("#list .shipment");
+  await expect(issue).toContainText("Carrier review");
+  await expect(issue).toContainText("Outbound");
+  await issue.click();
+  await expect(page.locator("#connection")).toHaveAttribute("open", "");
+  await page.goBack();
+  await expect(issue).toBeFocused();
+  await page.getByRole("link", {name: "Inbound", exact: true}).click();
+  await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "Pickups", exact: true }).click();
   await expect(page.locator("#directions")).toBeVisible();
   await expect(page.locator("#show-pickups")).toHaveAttribute("aria-current", "page");
@@ -91,12 +127,13 @@ try {
   expect(await retained.evaluate(row => row === document.activeElement)).toBe(true);
   await retained.dispose();
   await page.unroute("**/v1/packages?**", paginate);
+  await page.getByRole("link", { name: "Pickups", exact: true }).click();
+  await expect(page.locator("#add")).toBeHidden();
   await page.getByRole("button", { name: "Schedule pickup", exact: true }).click();
   await expect(page.locator("#pickup-schedule-dialog")).toBeVisible();
-  await expect(page.locator("#dashboard")).toBeVisible();
-  await expect(page.locator("#pickups-dashboard")).toBeHidden();
+  await expect(page.locator("#pickups-dashboard")).toBeVisible();
   await page.locator("#pickup-schedule-close").click();
-  await page.getByRole("link", { name: "Pickups", exact: true }).click();
+  await page.getByRole("link", { name: "Inbound", exact: true }).click();
   await page.getByRole("button", { name: "Add package", exact: true }).click();
   await expect(page.locator("#editor")).toBeVisible();
   await expect(
@@ -107,8 +144,9 @@ try {
   await page.locator("#login input").fill(process.env.PACKAGES_TEST_OWNER);
   await page.locator("#login button").click();
   await expect(page.locator("#editor")).toBeVisible();
-  await expect(page.locator("#pickups-dashboard")).toBeVisible();
+  await expect(page.locator("#dashboard")).toBeVisible();
   await page.locator('#editor button[data-close="editor"]').last().click();
+  await page.getByRole("link", {name: "Pickups", exact: true}).click();
   await expect(
     page.getByRole("heading", { name: "Pickups", exact: true }),
   ).toBeVisible();
@@ -252,7 +290,10 @@ try {
     .getByRole("link", { name: "Inbound", exact: true })
     .click();
   await page.getByRole("link", { name: "Outbound", exact: true }).click();
-  await page.locator("#list .shipment").filter({ hasText: "TESTPICKUP123" }).click();
+  await page.getByRole("searchbox").fill("TESTPICKUP123");
+  await page.getByRole("searchbox").press("Enter");
+  await expect(page.locator("#result-count")).toContainText("1 active package matching your search");
+  await page.locator("#list .shipment").click();
   await page.locator("#actions").getByRole("button", { name: "Schedule pickup", exact: true }).click();
   await expect(page.getByLabel("Prepaid tracking numbers")).toHaveValue("TESTPICKUP123");
   await expect(page.locator("#dashboard")).toBeVisible();
@@ -303,7 +344,10 @@ try {
   await setupPage.getByRole("link", { name: "Pickups", exact: true }).click();
   await expect(setupPage.getByRole("button", { name: "Set up pickup address", exact: true })).toBeVisible();
   await setupPage.getByRole("link", { name: "Outbound", exact: true }).click();
-  await setupPage.locator("#list .shipment").filter({ hasText: "TESTPICKUP123" }).click();
+  await setupPage.getByRole("searchbox").fill("TESTPICKUP123");
+  await setupPage.getByRole("searchbox").press("Enter");
+  await expect(setupPage.locator("#result-count")).toContainText("1 active package matching your search");
+  await setupPage.locator("#list .shipment").click();
   await setupPage.locator("#actions").getByRole("button", { name: "Schedule pickup", exact: true }).click();
   await expect(setupPage.locator("#pickup-site-dialog")).toBeVisible();
   await expect(setupPage.getByRole("heading", { name: "Set up pickup address", exact: true })).toBeVisible();
@@ -406,7 +450,8 @@ try {
   expect(unusablePreviews).toBe(0);
   await setupPage.unroute("**/v1/pickups/carriers");
   await setupPage.getByRole("button", { name: "Refresh package list", exact: true }).click();
-  await expect(setupPage.locator("#schedule-pickup")).toBeVisible();
+  await expect(setupPage.locator("#show-pickups")).toBeVisible();
+  await expect(setupPage.locator("#schedule-pickup")).toBeHidden();
 
   // A permission change removes both entry points even if a refresh races it.
   await setupPage.route("**/v1/pickups/carriers", (route) => route.fulfill({ status: 403, json: { message: "Owner access required" } }));

@@ -104,6 +104,22 @@ async fn direction_scopes_summaries_search_and_paginated_status_filters() {
         assert_eq!(summary.exceptions, delivered);
         assert_eq!(summary.sync_errors, errors);
     }
+    let tracking_match: ResultsPage<Shipment> = client
+        .get(format!("{base}/v1/packages"))
+        .bearer_auth(owner)
+        .query(&[("direction", "inbound"), ("search", "irection0")])
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        tracking_match.items.len(),
+        1,
+        "a partial tracking number should match"
+    );
+    assert_eq!(tracking_match.items[0].tracking.number, "DIRECTION0");
     let mut ids = Vec::new();
     let mut token: Option<String> = None;
     loop {
