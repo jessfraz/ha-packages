@@ -5,7 +5,7 @@ import { carrierLabel, carrierOptionLabel, providerNames, trackingLinks } from "
 import { installPickups } from "./pickups.js";
 import { installAmazonSettings } from "./amazon-settings.js";
 import { shell } from "./shell.js";
-import { createAppNavigation, createStatusFilterGroup, dismissOnBackdrop, isPlainNavigationClick, setButtonBusy, setNotice } from "./app-kit.js";
+import { createAppNavigation, createStatusFilterGroup, dismissOnBackdrop, isPlainNavigationClick, setButtonBusy, setNotice } from "./app-kit.js?v=__HA_KIT_ASSET_ID__";
 
 const byId = (id) => document.getElementById(id);
 const labels = {
