@@ -3517,9 +3517,32 @@ async fn pickup_combined_app_kit_ui_uses_real_admission_and_durable_receipts() {
         let (app, creates) = pickup_app(false).await;
         for (key, carrier) in [("page-one", "USPS"), ("page-two", "SwiftX")] {
             let mut shipment = input(key);
+            shipment.title = format!("Amazon: aMaZoN: {key}");
             shipment.tracking.carrier = Some(carrier.parse().unwrap());
             shipment.merchant = Some("Amazon".into());
             shipment.order_reference = Some(format!("order-{key}"));
+            app.store
+                .create(shipment, "owner", key, None)
+                .await
+                .unwrap();
+        }
+        for (key, title, merchant, namespace) in [
+            (
+                "brand",
+                "Amazon: Amazon Basics dock",
+                None,
+                Some("amazon-account"),
+            ),
+            ("series", "Parts: Blue", None, None),
+            ("empty", "Supply Co.: SUPPLY CO.:", Some("Supply Co."), None),
+        ] {
+            let mut shipment = input(key);
+            shipment.title = title.into();
+            shipment.merchant = merchant.map(String::from);
+            shipment.source = namespace.map(|namespace| Source {
+                namespace: namespace.into(),
+                key: key.into(),
+            });
             app.store
                 .create(shipment, "owner", key, None)
                 .await

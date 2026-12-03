@@ -246,22 +246,43 @@ label {
   font-size: 12px;
   color: var(--muted);
 }
-.shipment-meta {
+.shipment .shipment-meta {
+  margin: 0 0 var(--space-1);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
 }
+.shipment-merchant {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.shipment-heading { min-width: 0; overflow-wrap: anywhere; }
+.shipment-heading .shipment-merchant { margin: 0 0 var(--space-1); }
+.direction-badge {
+  --status-ink: color-mix(in srgb, var(--kit-neutral-ink) 84%, var(--ink));
+  --status-fill: color-mix(in srgb, var(--kit-neutral-ink) 14%, var(--kit-neutral-fill));
+  border: 1px solid color-mix(in srgb, var(--kit-neutral-line) 80%, var(--kit-neutral-ink));
+}
 .carrier-badge {
   --status-ink: var(--kit-neutral-ink);
-  --status-fill: color-mix(in srgb, var(--status-ink) 14%, var(--paper));
+  --status-fill: color-mix(in srgb, var(--status-ink) 20%, var(--paper));
   max-width: 100%;
   padding: 1px 6px;
   border-radius: var(--space-1);
   line-height: 1.5;
 }
 .carrier-badge[data-brand="ups"] { --status-ink: light-dark(#624129, #e5ba88); }
-.carrier-badge[data-brand="usps"] { --status-ink: light-dark(#243869, #b1c6fb); }
+.carrier-badge[data-brand="neutral"] {
+  --status-fill: transparent;
+  border: 1px solid currentColor;
+}
+.carrier-badge[data-brand="usps"] {
+  --status-fill: light-dark(#243869, #2b487c);
+  --status-ink: light-dark(#fff, #edf3ff);
+}
 .carrier-badge[data-brand="fedex"] { --status-ink: light-dark(#4d148c, #d9b6ff); }
 .carrier-badge[data-brand="dhl"] {
   --status-ink: light-dark(#9b0c15, #ffc8a3);
@@ -289,14 +310,6 @@ label {
 .tracking-links a {
   color: inherit;
   text-underline-offset: 3px;
-}
-[data-tone="inbound"] {
-  --status-ink: light-dark(#155d50, #9ddfce);
-  --status-fill: light-dark(#d5eee9, #153e38);
-}
-[data-tone="outbound"] {
-  --status-ink: light-dark(#852b58, #efb2d1);
-  --status-fill: light-dark(#f5dce9, #502439);
 }
 .event-actor,
 #events time {
@@ -490,7 +503,9 @@ dialog {
   #detail { padding: 20px; }
 }
 .shipment .shipment-date {
-  margin-top: 10px;
+  margin-top: var(--space-2);
+}
+.shipment .shipment-date.reported {
   font-weight: 600;
   color: var(--status-ink);
 }
@@ -619,7 +634,21 @@ dialog {
 .pickup-review-facts dt { color: var(--muted); }
 .pickup-review-facts dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 500px) {
-  #directions { gap: var(--space-1); }
+  main { padding-block-start: var(--space-3); }
+  #directions { gap: var(--space-1); margin-bottom: var(--space-3); }
+  .status-heading, .global-issues, .result-count { margin-bottom: var(--space-2); }
+  #summary { gap: var(--space-1) var(--space-2); margin-bottom: var(--space-3); }
+  #summary .kit-status-filter {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    column-gap: var(--space-2);
+    min-height: var(--control-size);
+    padding: var(--space-2);
+  }
+  #summary .kit-status-count { font-size: 1.125rem; }
+  #summary .kit-status-label { font-size: 0.9375rem; line-height: 1.25; }
+  .toolbar { gap: var(--space-2); margin-bottom: var(--space-2); }
   #directions a { flex: 1 1 auto; padding-inline: var(--space-1); }
   .address-locality.columns { grid-template-columns: 1fr 1fr; }
   .address-locality > :first-child { grid-column: 1 / -1; }

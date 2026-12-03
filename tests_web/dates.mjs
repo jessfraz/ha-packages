@@ -50,9 +50,9 @@ test('backend calendar dates render without interpreting Amazon wording', async 
   shipment.carrier_tracking.delivery_date = { kind: 'estimated_range', start: '2026-11-01', end: '2026-11-02' };
   assert.match(deliveryDescription(shipment, now, 'America/Los_Angeles').summary, /^Expected tomorrow – /);
   shipment.carrier_tracking.delivery_date.end = '2026-10-30';
-  assert.equal(deliveryDescription(shipment, now, 'America/Los_Angeles').summary, 'Delivery date not reported yet');
+  assert.equal(deliveryDescription(shipment, now, 'America/Los_Angeles').summary, 'No ETA yet');
   shipment.carrier_tracking.delivery_date = { kind: 'delivered', date: '2026-11-01' };
-  assert.equal(deliveryDescription(shipment, now, 'America/Los_Angeles').summary, 'Delivery date not reported yet');
+  assert.equal(deliveryDescription(shipment, now, 'America/Los_Angeles').summary, 'No ETA yet');
 });
 
 test('actual carrier dates precede manual completion, which remains the final fallback', async () => {
@@ -81,5 +81,5 @@ test('explicit estimated windows show their reported date bounds', async () => {
   const label = deliveryDescription(shipment, now, 'America/Los_Angeles');
   assert.match(label.summary, /^Expected tomorrow – /);
   shipment.carrier_tracking.estimated_delivery_window.end = '2026-10-30';
-  assert.equal(deliveryDescription(shipment, now, 'America/Los_Angeles').summary, 'Delivery date not reported yet');
+  assert.equal(deliveryDescription(shipment, now, 'America/Los_Angeles').summary, 'No ETA yet');
 });
