@@ -5,7 +5,7 @@ import { carrierLabel, carrierOptionLabel, createCarrierBadge, providerNames, tr
 import { installPickups } from "./pickups.js?v=__HA_APP_ASSET_ID__";
 import { installAmazonSettings } from "./amazon-settings.js?v=__HA_APP_ASSET_ID__";
 import { shell } from "./shell.js?v=__HA_APP_ASSET_ID__";
-import { createAppNavigation, createStatusFilterGroup, dismissOnBackdrop, isPlainNavigationClick, readVisiblePages, setButtonBusy, setNotice } from "./app-kit.js?v=__HA_KIT_ASSET_ID__";
+import { createAppNavigation, createStatusBadge, createStatusFilterGroup, dismissOnBackdrop, isPlainNavigationClick, readVisiblePages, setButtonBusy, setNotice } from "./app-kit.js?v=__HA_KIT_ASSET_ID__";
 
 const byId = (id) => document.getElementById(id);
 const labels = {
@@ -93,6 +93,12 @@ function element(tag, text, className) {
   return node;
 }
 
+function setInstallationSummary(label, tone) {
+  const summary = byId("installation-summary");
+  summary.textContent = label;
+  summary.dataset.tone = tone;
+}
+
 function updatePickupAction(action) {
   const carrier = pickups.carrierStatus(action.dataset.pickupCarrier);
   const setup = byId("pickup-setup");
@@ -115,14 +121,9 @@ const shipmentTones = {
   in_transit: "info", out_for_delivery: "warning", available_for_pickup: "partial",
   delivered: "success", failure: "danger", error: "danger", return_to_sender: "danger",
 };
-function badge(label, tone) {
-  const span = element("span", label, "kit-status-badge");
-  span.dataset.tone = tone;
-  return span;
-}
 function statusBadge(status) {
   const known = Object.hasOwn(labels, status) ? status : "unknown";
-  return badge(labels[known], shipmentTones[known] ?? "neutral");
+  return createStatusBadge(labels[known], shipmentTones[known] ?? "neutral");
 }
 
 function signatureLabel(shipment) {
@@ -175,22 +176,22 @@ function shipmentHeading(shipment) {
 
 function shipmentBadges(shipment, className) {
   const badges = element("div", undefined, className);
-  const direction = badge(shipment.direction === "outbound" ? "Outbound" : "Inbound", "neutral");
+  const direction = createStatusBadge(shipment.direction === "outbound" ? "Outbound" : "Inbound");
   direction.title = "Shipment direction";
   badges.append(direction);
   badges.append(statusBadge(shipment.status));
   if (shipment.sync.last_error) {
     const configuration = configurationIssue(shipment.sync);
     const retrying = !configuration && shipment.sync.next_attempt_at != null;
-    const issue = badge(configuration?.label || (retrying ? "Tracking retry scheduled" : "Tracking needs attention"), retrying ? "warning" : "danger");
+    const issue = createStatusBadge(configuration?.label || (retrying ? "Tracking retry scheduled" : "Tracking needs attention"), retrying ? "warning" : "danger");
     issue.title = shipment.sync.last_error;
     badges.append(issue);
   } else if (!manuallyCompleted(shipment) && shipment.sync.registration_state === "pending")
-    badges.append(badge("Registration pending", "neutral"));
+    badges.append(createStatusBadge("Registration pending"));
   else if (!manuallyCompleted(shipment) && shipment.sync.registration_state === "rejected")
-    badges.append(badge("Registration needs attention", "danger"));
+    badges.append(createStatusBadge("Registration needs attention", "danger"));
   if (shipment.signature_required === true || shipment.carrier_tracking?.signed_by)
-    badges.append(badge(signatureLabel(shipment), "partial"));
+    badges.append(createStatusBadge(signatureLabel(shipment), "partial"));
   return badges;
 }
 
@@ -546,7 +547,7 @@ function setOwnerAccess(owner, reset = false) {
   installationInitialized = false;
   installationNeedsAttention = false;
   byId("installation-checks").replaceChildren();
-  byId("installation-summary").textContent = owner ? "Checking…" : "";
+  setInstallationSummary(owner ? "Checking…" : "", "neutral");
   byId("backup-date").textContent = "";
   if (!owner) {
     byId("agent-access").open = false;
@@ -574,8 +575,8 @@ async function refreshInstallation(generation, signal) {
       return;
     }
     installationNeedsAttention = true;
-    byId("installation-summary").textContent = "Checks unavailable";
-    const row = element("li", undefined, "check-attention");
+    setInstallationSummary("Checks unavailable", "warning");
+    const row = element("li");
     row.append(element("strong", "Installation checks unavailable"), element("p", error.message));
     byId("installation-checks").replaceChildren(row);
   }
@@ -831,16 +832,16 @@ function renderInstallation(report) {
     const check = report[key];
     const needsAttention = ["attention", "unavailable"].includes(check.status);
     if (needsAttention) attention += 1;
-    const row = element("li", undefined, needsAttention ? "check-attention" : check.status === "not_applicable" ? "check-optional" : "");
+    const row = element("li");
     const state = {
-      pass: "Passed",
-      attention: "Needs attention",
-      unavailable: "Unavailable",
-      not_applicable: "Optional",
-    }[check.status];
+      pass: { label: "Passed", tone: "success" },
+      attention: { label: "Needs attention", tone: "warning" },
+      unavailable: { label: "Unavailable", tone: "warning" },
+      not_applicable: { label: "Optional", tone: "neutral" },
+    }[check.status] ?? { label: "Unknown", tone: "neutral" };
     row.append(
       element("strong", label),
-      element("span", state, "check-state"),
+      createStatusBadge(state.label, state.tone),
       element("p", check.message),
     );
     if (check.checked_at) {
@@ -851,9 +852,10 @@ function renderInstallation(report) {
   byId("backup-date").textContent = report.last_backup
     ? `Last covering backup: ${new Date(report.last_backup * 1000).toLocaleString()}.`
     : "";
-  byId("installation-summary").textContent = attention
-    ? `${attention} need attention`
-    : "Checks passed";
+  setInstallationSummary(
+    attention ? `${attention} need attention` : "Checks passed",
+    attention ? "warning" : "success",
+  );
   const installation = byId("installation");
   installationNeedsAttention = attention > 0;
   installation.hidden = false;

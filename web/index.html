@@ -90,7 +90,7 @@
         <p id="health" class="muted" hidden></p>
         <div id="management">
         <details id="installation" class="installation kit-disclosure" hidden>
-          <summary>Installation <span id="installation-summary"></span></summary>
+          <summary>Installation <span id="installation-summary" class="kit-status-badge" data-tone="neutral"></span></summary>
           <div class="installation-heading">
             <p class="muted">Connection diagnostics and backup coverage. Package tracking updates run independently.</p>
             <button id="check-installation" class="quiet" type="button">Run checks</button>
@@ -100,7 +100,7 @@
           <a href="https://github.com/jessfraz/ha-packages/blob/main/packages/DOCS.md" target="_blank" rel="noopener noreferrer">Installation and pairing instructions ↗</a>
         </details>
         <details id="amazon" class="installation kit-disclosure" hidden>
-          <summary>Amazon Account <span id="amazon-state" class="optional-label">Not connected</span></summary>
+          <summary>Amazon Account <span id="amazon-state" class="kit-status-badge" data-tone="neutral">Not connected</span></summary>
           <p id="amazon-description" class="muted"></p>
           <p id="amazon-check-note" class="muted"></p>
           <p id="amazon-last-success" class="muted"></p>

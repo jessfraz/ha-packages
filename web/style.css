@@ -22,11 +22,12 @@
   font-size: 14px;
   font-weight: 600;
 }
-#installation-summary {
-  color: var(--muted);
+#installation-summary,
+#amazon-state {
   font-size: 12px;
-  margin-left: 10px;
+  margin-inline-start: var(--space-2);
 }
+#installation-summary:empty { display: none; }
 .optional-label {
   color: var(--muted);
   font-size: 12px;
@@ -46,6 +47,9 @@
 }
 .agent-form button {
   white-space: nowrap;
+}
+p[role="alert"] {
+  color: var(--kit-danger-ink);
 }
 #agent-status,
 #agent-error {
@@ -114,17 +118,10 @@
   margin: 6px 0 0;
   font-size: 13px;
 }
-.check-state {
+#installation-checks .kit-status-badge {
   float: right;
-  color: var(--kit-success-ink);
-  font-family: var(--mono);
-  font-size: 11px;
-}
-.check-attention .check-state {
-  color: var(--kit-warning-ink);
-}
-.check-optional .check-state {
-  color: var(--muted);
+  margin-inline-start: var(--space-2);
+  font-size: 12px;
 }
 .installation a {
   font-size: 13px;
@@ -652,17 +649,6 @@ dialog {
   padding: 0;
   list-style: none;
 }
-.pickup-default-badge {
-  display: inline-block;
-  padding: 3px 9px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--soft);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.5;
-}
 #pickup-settings { margin-top: 24px; }
 .pickup-addresses { margin-bottom: 12px; }
 .pickup-address-row {
@@ -745,18 +731,6 @@ dialog {
 .pickup-card .header-actions {
   justify-content: flex-start;
 }
-.pickup-state {
-  font-size: 12px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 4px 8px;
-}
-.pickup-state.scheduled {
-  color: var(--success, #237a57);
-}
-.pickup-state.unknown {
-  color: var(--danger, #be3535);
-}
 #pickup-plan-fields {
   border: 0;
   padding: 0;
@@ -804,12 +778,6 @@ dialog {
 }
 #pickup-review h3 {
   margin-top: 0;
-}
-.pickup-state.scheduled {
-  color: var(--accent);
-}
-.pickup-state.unknown {
-  color: var(--warning);
 }
 #pickup-review-details p {
   overflow-wrap: anywhere;
