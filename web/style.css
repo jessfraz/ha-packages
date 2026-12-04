@@ -24,6 +24,7 @@
 }
 #installation-summary,
 #amazon-state {
+  display: inline-block;
   font-size: 12px;
   margin-inline-start: var(--space-2);
 }
