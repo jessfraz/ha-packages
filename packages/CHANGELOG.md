@@ -1,3 +1,8 @@
+## 0.8.31
+
+- Keep settings badges in one piece at narrow widths and preserve the selected
+  shipments tab when rotating the screen.
+
 ## 0.8.30
 
 - Keep direction and carrier badges, and reserve strong emphasis for exceptions.
