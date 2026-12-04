@@ -5,7 +5,7 @@ import { carrierLabel, carrierOptionLabel, createCarrierBadge, providerNames, tr
 import { installPickups } from "./pickups.js?v=__HA_APP_ASSET_ID__";
 import { installAmazonSettings } from "./amazon-settings.js?v=__HA_APP_ASSET_ID__";
 import { shell } from "./shell.js?v=__HA_APP_ASSET_ID__";
-import { createAppNavigation, createStatusBadge, createStatusFilterGroup, dismissOnBackdrop, isPlainNavigationClick, readVisiblePages, setButtonBusy, setNotice } from "./app-kit.js?v=__HA_KIT_ASSET_ID__";
+import { createAppNavigation, createStatusBadge, createStatusFilterGroup, dismissOnBackdrop, isPlainNavigationClick, readVisiblePages, revealCurrentView, setButtonBusy, setNotice } from "./app-kit.js?v=__HA_KIT_ASSET_ID__";
 
 const byId = (id) => document.getElementById(id);
 const labels = {
@@ -313,6 +313,7 @@ function updateNavigation() {
     if (current) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
+  revealCurrentView(byId("directions"));
 }
 
 function selectPage(page) {
@@ -1744,6 +1745,7 @@ for (const [id, key] of [["installation", "installation"], ["agent-access", "age
 }
 
 for (const link of byId("directions").querySelectorAll("a")) {
+  link.addEventListener("focus", () => link.scrollIntoView({ block: "nearest", inline: "nearest" }));
   link.addEventListener("click", (event) => {
     if (!isPlainNavigationClick(event) || (link.id === "show-pickups" && !pickups.available())) return;
     event.preventDefault();
