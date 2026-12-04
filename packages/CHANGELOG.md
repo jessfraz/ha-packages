@@ -1,3 +1,9 @@
+## 0.8.27
+
+- Put the carrier beside the delivery date below the product name. Shipment
+  and pickup carrier badges keep their brand colors on softer surfaces that
+  adapt to the Home Assistant theme.
+
 ## 0.8.26
 
 - Show readable carrier names and brand colors across all 92 supported

@@ -719,14 +719,15 @@ async function load(append = false) {
       });
       row.dataset.tone = shipmentTones[shipment.status] ?? "neutral";
       const copy = element("div", undefined, "kit-row-copy");
-      const metadata = element("p", undefined, "shipment-meta");
       const {merchant, title} = shipmentHeading(shipment);
-      if (merchant) metadata.append(element("span", merchant, "shipment-merchant"));
-      metadata.append(createCarrierBadge(shipment.tracking.carrier));
+      if (merchant) copy.append(element("span", merchant, "shipment-merchant"));
+      copy.append(element("h2", title));
       const delivery = deliveryDescription(shipment, new Date(), deliveryTimeZone, view === "delivered_today");
-      const date = element("p", delivery.summary, "shipment-date");
+      const date = element("span", delivery.summary, "shipment-date");
       date.classList.toggle("reported", delivery.reported);
-      copy.append(metadata, element("h2", title), date);
+      const deliveryLine = element("p", undefined, "shipment-delivery");
+      deliveryLine.append(createCarrierBadge(shipment.tracking?.carrier), date);
+      copy.append(deliveryLine);
       const badges = shipmentBadges(shipment, "shipment-badges kit-row-status");
       row.replaceChildren(copy, badges);
       if (!append || !existing.has(shipment.id)) {

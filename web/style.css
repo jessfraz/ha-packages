@@ -246,12 +246,17 @@ label {
   font-size: 12px;
   color: var(--muted);
 }
-.shipment .shipment-meta {
-  margin: 0 0 var(--space-1);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
+.shipment .shipment-merchant {
+  display: block;
+  margin-block-end: var(--space-1);
+}
+.shipment .shipment-delivery {
+  display: grid;
+  grid-template-columns: fit-content(55%) minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-2);
+  margin-block-start: var(--space-2);
+  overflow-wrap: anywhere;
 }
 .shipment-merchant {
   font-size: 1rem;
@@ -267,94 +272,101 @@ label {
   border: 1px solid color-mix(in srgb, var(--kit-neutral-line) 80%, var(--kit-neutral-ink));
 }
 .carrier-badge {
-  --status-ink: #fff;
-  --status-fill: var(--carrier-fill);
+  --carrier-letter: var(--carrier-fill);
+  --status-fill: color-mix(in srgb, var(--carrier-fill) 22%, var(--paper));
+  --status-ink: light-dark(
+    color-mix(in srgb, var(--carrier-letter) 38%, var(--ink)),
+    color-mix(in srgb, var(--carrier-letter) 24%, var(--ink))
+  );
   display: inline-block;
+  justify-self: start;
   max-width: 100%;
-  padding: 1px 6px;
+  min-width: 0;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--carrier-fill) 34%, var(--kit-neutral-line));
+  border-inline-start: 3px solid var(--carrier-accent, var(--carrier-fill));
   border-radius: var(--space-1);
-  box-shadow: inset 0 -2px var(--carrier-accent, transparent);
+  overflow-wrap: anywhere;
   font-size: 12px;
   line-height: 1.5;
 }
 .carrier-badge[data-brand="neutral"] {
   --status-ink: var(--kit-neutral-ink);
-  --carrier-fill: transparent;
+  --status-fill: transparent;
   border: 1px solid currentColor;
 }
-/* Colors follow carrier artwork and the EasyPost directory (docs.easypost.com/carriers).
-   When a logo's two colors lack sufficient text contrast, the accent retains
-   its second color without reducing the label's readability. */
-.carrier-badge[data-brand="ups"] { --carrier-fill: #300; --status-ink: #ffbe00; }
+/* The label and surface adapt to the theme. The edge retains the carrier's
+   artwork color from its brand assets or the EasyPost carrier directory. */
+.carrier-badge[data-brand="ups"] { --carrier-fill: #300; --carrier-accent: #ffbe00; }
 .carrier-badge[data-brand="usps"] { --carrier-fill: #004b87; }
 .carrier-badge[data-brand="fedex"] { --carrier-fill: #4d148c; --carrier-accent: #ff6200; }
-.carrier-badge[data-brand="dhl"] { --carrier-fill: #fc0; --status-ink: color-mix(in srgb, #d40511 82%, #000); --carrier-accent: #d40511; }
-.carrier-badge[data-brand="amazon"] { --carrier-fill: #ff6200; --status-ink: #161d26; }
-.carrier-badge[data-brand="amazon-shipping"] { --carrier-fill: #0578ff; --status-ink: color-mix(in srgb, #0f141a 60%, #000); }
+.carrier-badge[data-brand="dhl"] { --carrier-fill: #fc0; --carrier-accent: #d40511; --carrier-letter: var(--carrier-accent); }
+.carrier-badge[data-brand="amazon"] { --carrier-fill: #ff6200; }
+.carrier-badge[data-brand="amazon-shipping"] { --carrier-fill: #0578ff; }
 .carrier-badge[data-brand="ontrac"] { --carrier-fill: #121212; --carrier-accent: #cc2027; }
 .carrier-badge[data-brand="doordash"] { --carrier-fill: #eb1700; }
 .carrier-badge[data-brand="sfexpress"] { --carrier-fill: #d80c24; }
 .carrier-badge[data-brand="swiftx"] { --carrier-fill: #5957c5; }
-.carrier-badge[data-brand="speedx"] { --carrier-fill: #1aa3ff; --status-ink: #0e111c; }
-.carrier-badge[data-brand="bettertrucks"] { --carrier-fill: #008ff6; --status-ink: #231f20; }
-.carrier-badge[data-brand="veho"] { --carrier-fill: #e84931; --status-ink: color-mix(in srgb, #22282f 50%, #000); }
+.carrier-badge[data-brand="speedx"] { --carrier-fill: #1aa3ff; }
+.carrier-badge[data-brand="bettertrucks"] { --carrier-fill: #008ff6; }
+.carrier-badge[data-brand="veho"] { --carrier-fill: #e84931; }
 .carrier-badge[data-brand="sway"] { --carrier-fill: #635ff5; --carrier-accent: #96ff7a; }
-.carrier-badge[data-brand="accurate"] { --carrier-fill: #ef222d; --status-ink: #000; }
+.carrier-badge[data-brand="accurate"] { --carrier-fill: #ef222d; }
 .carrier-badge[data-brand="apc"] { --carrier-fill: #2e2d77; }
-.carrier-badge[data-brand="asendiausa"] { --carrier-fill: #ffec00; --status-ink: #1a161a; }
+.carrier-badge[data-brand="asendiausa"] { --carrier-fill: #ffec00; --carrier-accent: #1a161a; }
 .carrier-badge[data-brand="australiapost"] { --carrier-fill: #d71635; }
 .carrier-badge[data-brand="bluestreak"] { --carrier-fill: #244ba6; --carrier-accent: #ef2c30; }
 .carrier-badge[data-brand="canadapost"] { --carrier-fill: #004890; --carrier-accent: #d11c00; }
 .carrier-badge[data-brand="canpar"] { --carrier-fill: #273782; --carrier-accent: #ee3a43; }
-.carrier-badge[data-brand="cirro"] { --carrier-fill: #ec6607; --status-ink: #000; }
+.carrier-badge[data-brand="cirro"] { --carrier-fill: #ec6607; }
 .carrier-badge[data-brand="columbuslastmile"] { --carrier-fill: #13235e; --carrier-accent: #ce1717; }
 .carrier-badge[data-brand="courierexpress"] { --carrier-fill: #0053a0; --carrier-accent: #ee3b33; }
 .carrier-badge[data-brand="couriersplease"] { --carrier-fill: #c32033; }
 .carrier-badge[data-brand="cslogistics"] { --carrier-fill: #23603f; }
 .carrier-badge[data-brand="daipost"] { --carrier-fill: #b61f34; }
-.carrier-badge[data-brand="deutschepost"] { --carrier-fill: #fecb00; --status-ink: #00002d; }
+.carrier-badge[data-brand="deutschepost"] { --carrier-fill: #fecb00; }
 .carrier-badge[data-brand="douglas"] { --carrier-fill: #87329a; }
 .carrier-badge[data-brand="dpd"] { --carrier-fill: #af1e45; --carrier-accent: #e02a28; }
 .carrier-badge[data-brand="ehub"] { --carrier-fill: #0074cc; }
-.carrier-badge[data-brand="epostglobal"] { --carrier-fill: #1a2266; --status-ink: #4cbb17; }
-.carrier-badge[data-brand="estafeta"] { --carrier-fill: #ec1c24; --status-ink: #000; }
+.carrier-badge[data-brand="epostglobal"] { --carrier-fill: #1a2266; --carrier-accent: #4cbb17; }
+.carrier-badge[data-brand="estafeta"] { --carrier-fill: #ec1c24; }
 .carrier-badge[data-brand="evri"] { --carrier-fill: #007bc4; }
-.carrier-badge[data-brand="firstchoice"] { --carrier-fill: #ff6728; --status-ink: #000; }
-.carrier-badge[data-brand="firstmile"] { --carrier-fill: #85c446; --status-ink: #000; }
+.carrier-badge[data-brand="firstchoice"] { --carrier-fill: #ff6728; }
+.carrier-badge[data-brand="firstmile"] { --carrier-fill: #85c446; }
 .carrier-badge[data-brand="flexport"] { --carrier-fill: #000000; }
 .carrier-badge[data-brand="gio"] { --carrier-fill: #181617; }
-.carrier-badge[data-brand="gls"] { --carrier-fill: #f9b514; --status-ink: #1e2456; }
-.carrier-badge[data-brand="gori"] { --carrier-fill: #21297c; --status-ink: #0bb1a3; }
+.carrier-badge[data-brand="gls"] { --carrier-fill: #f9b514; }
+.carrier-badge[data-brand="gori"] { --carrier-fill: #21297c; --carrier-accent: #0bb1a3; }
 .carrier-badge[data-brand="hailify"] { --carrier-fill: #021931; }
 .carrier-badge[data-brand="henry"] { --carrier-fill: #004e90; }
 .carrier-badge[data-brand="interlinkexpress"] { --carrier-fill: #223369; --carrier-accent: #dd091e; }
 .carrier-badge[data-brand="jet"] { --carrier-fill: #062b5f; }
-.carrier-badge[data-brand="jitsu"] { --carrier-fill: #4dc480; --status-ink: #000; }
+.carrier-badge[data-brand="jitsu"] { --carrier-fill: #4dc480; }
 .carrier-badge[data-brand="loomisexpress"] { --carrier-fill: #004b8e; }
 .carrier-badge[data-brand="lso"] { --carrier-fill: #0047ba; }
-.carrier-badge[data-brand="maersk"] { --carrier-fill: #4dc7e4; --status-ink: #231f20; }
+.carrier-badge[data-brand="maersk"] { --carrier-fill: #4dc7e4; }
 .carrier-badge[data-brand="omniparcel"] { --carrier-fill: #000000; --carrier-accent: #ed3c45; }
-.carrier-badge[data-brand="optima"] { --carrier-fill: #5eb128; --status-ink: #000; }
+.carrier-badge[data-brand="optima"] { --carrier-fill: #5eb128; }
 .carrier-badge[data-brand="osmworldwide"] { --carrier-fill: #b20837; }
 .carrier-badge[data-brand="p2p"] { --carrier-fill: #003d6f; --carrier-accent: #ea1b25; }
 .carrier-badge[data-brand="parcelforce"] { --carrier-fill: #bf0c08; }
-.carrier-badge[data-brand="passportglobal"] { --carrier-fill: #00e796; --status-ink: #282828; }
-.carrier-badge[data-brand="postnl"] { --carrier-fill: #f56900; --status-ink: #000; }
+.carrier-badge[data-brand="passportglobal"] { --carrier-fill: #00e796; --carrier-accent: #282828; }
+.carrier-badge[data-brand="postnl"] { --carrier-fill: #f56900; }
 .carrier-badge[data-brand="purolator"] { --carrier-fill: #172498; --carrier-accent: #ef0000; }
 .carrier-badge[data-brand="quick"] { --carrier-fill: #003160; }
-.carrier-badge[data-brand="roadie"] { --carrier-fill: #77cccd; --status-ink: #351c13; }
+.carrier-badge[data-brand="roadie"] { --carrier-fill: #77cccd; --carrier-accent: #351c13; }
 .carrier-badge[data-brand="rover"] { --carrier-fill: #111820; --carrier-accent: #007ac3; }
-.carrier-badge[data-brand="royalmail"] { --carrier-fill: #fddd1c; --status-ink: #000; --carrier-accent: #ee2722; }
-.carrier-badge[data-brand="smartkargo"] { --carrier-fill: #e05b26; --status-ink: #000; }
+.carrier-badge[data-brand="royalmail"] { --carrier-fill: #fddd1c; --carrier-accent: #ee2722; }
+.carrier-badge[data-brand="smartkargo"] { --carrier-fill: #e05b26; }
 .carrier-badge[data-brand="sonic"] { --carrier-fill: #015297; }
 .carrier-badge[data-brand="speedee"] { --carrier-fill: #000000; }
-.carrier-badge[data-brand="swyft"] { --carrier-fill: #18a0fb; --status-ink: #222222; }
-.carrier-badge[data-brand="tcc"] { --carrier-fill: #ffcb08; --status-ink: #252827; }
+.carrier-badge[data-brand="swyft"] { --carrier-fill: #18a0fb; --carrier-accent: #222222; }
+.carrier-badge[data-brand="tcc"] { --carrier-fill: #ffcb08; }
 .carrier-badge[data-brand="tforce"] { --carrier-fill: #0053a2; --carrier-accent: #ee3a43; }
-.carrier-badge[data-brand="uds"] { --carrier-fill: #179fd9; --status-ink: #221e1f; }
-.carrier-badge[data-brand="uniuni"] { --carrier-fill: #f58841; --status-ink: #202020; }
+.carrier-badge[data-brand="uds"] { --carrier-fill: #179fd9; }
+.carrier-badge[data-brand="uniuni"] { --carrier-fill: #f58841; }
 .carrier-badge[data-brand="usaexportpba"] { --carrier-fill: #145d69; }
-.carrier-badge[data-brand="yamato"] { --carrier-fill: #fdd000; --status-ink: #231815; }
+.carrier-badge[data-brand="yamato"] { --carrier-fill: #fdd000; }
 .shipment h2,
 .detail-item {
   overflow-wrap: anywhere;
@@ -559,9 +571,6 @@ dialog {
 .event-meta { margin: 5px 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
 @media (max-width: 650px) {
   #detail { padding: 20px; }
-}
-.shipment .shipment-date {
-  margin-top: var(--space-2);
 }
 .shipment .shipment-date.reported {
   font-weight: 600;
