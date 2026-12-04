@@ -1,3 +1,8 @@
+## 0.8.28
+
+- Use the same quiet badge as “Label created” for Inbound and Outbound in
+  shipment lists and details.
+
 ## 0.8.27
 
 - Put the carrier beside the delivery date below the product name. Shipment

@@ -266,11 +266,6 @@ label {
 }
 .shipment-heading { min-width: 0; overflow-wrap: anywhere; }
 .shipment-heading .shipment-merchant { margin: 0 0 var(--space-1); }
-.direction-badge {
-  --status-ink: color-mix(in srgb, var(--kit-neutral-ink) 84%, var(--ink));
-  --status-fill: color-mix(in srgb, var(--kit-neutral-ink) 14%, var(--kit-neutral-fill));
-  border: 1px solid color-mix(in srgb, var(--kit-neutral-line) 80%, var(--kit-neutral-ink));
-}
 .carrier-badge {
   --carrier-letter: var(--carrier-fill);
   --status-fill: color-mix(in srgb, var(--carrier-fill) 22%, var(--paper));

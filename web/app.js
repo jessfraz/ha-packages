@@ -176,7 +176,6 @@ function shipmentHeading(shipment) {
 function shipmentBadges(shipment, className) {
   const badges = element("div", undefined, className);
   const direction = badge(shipment.direction === "outbound" ? "Outbound" : "Inbound", "neutral");
-  direction.classList.add("direction-badge");
   direction.title = "Shipment direction";
   badges.append(direction);
   badges.append(statusBadge(shipment.status));
