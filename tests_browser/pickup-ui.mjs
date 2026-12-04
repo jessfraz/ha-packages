@@ -114,7 +114,10 @@ try {
     }).toMatch(/.+/);
     return color;
   };
-  const directionFill = await badgeColor(directionTag(cards.first()));
+  const quietStatus = firstShipment.getByText("Awaiting pickup", {exact: true});
+  const directionFill = await badgeColor(quietStatus);
+  await expect(directionTag(firstShipment)).toHaveCSS("background-color", directionFill);
+  await expect(directionTag(firstShipment)).toHaveCSS("border-top-style", "none");
   expect(directionFill).not.toBe(await badgeColor(usps));
   const destinations = directions.getByRole("link");
   await expect(destinations).toHaveText(["All", "Inbound", "Outbound", "Pickups"]);
