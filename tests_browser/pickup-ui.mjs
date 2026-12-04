@@ -122,6 +122,10 @@ try {
   const destinations = directions.getByRole("link");
   await expect(destinations).toHaveText(["All", "Inbound", "Outbound", "Pickups"]);
   const originalViewport = page.viewportSize();
+  await page.setViewportSize({width: 768, height: 1024});
+  const searchBounds = await page.getByRole("searchbox").boundingBox();
+  const refreshBounds = await page.getByRole("button", {name: "Refresh package list"}).boundingBox();
+  expect(Math.abs(searchBounds.y - refreshBounds.y), "Tablet toolbar stays on one row").toBeLessThan(2);
   async function expectUsableViewPicker(name) {
     const picker = page.getByRole("combobox", {name: "More views"});
     const {available, text} = await picker.evaluate(select => {
@@ -145,13 +149,15 @@ try {
     await page.setViewportSize({ width, height: 844 });
     const boxes = await destinations.evaluateAll(links => links.map(link => link.getBoundingClientRect().toJSON()));
     const rowCount = new Set(boxes.map(box => box.top)).size;
-    if (width >= 320) expect(rowCount, `Destinations at ${width}px`).toBe(1);
-    else expect(rowCount, "Destinations reflow when the layout viewport is halved").toBeGreaterThan(1);
-    for (const box of boxes) {
+    expect(rowCount, `Destinations stay on one row at ${width}px`).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await destinations.first().focus();
+    for (const [index, box] of boxes.entries()) {
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.left).toBeGreaterThanOrEqual(0);
-      expect(box.right).toBeLessThanOrEqual(width);
+      if (index) await page.keyboard.press("Tab");
+      await expect(destinations.nth(index)).toBeFocused();
+      await expect(destinations.nth(index)).toBeInViewport({ratio: 0.99});
     }
     const fits = await longCarrier.evaluate(badge => {
       const date = badge.nextElementSibling;
@@ -177,6 +183,9 @@ try {
   await expect(page.locator("#view option:not(:disabled)")).toHaveText([
     "Delivered today", "All unarchived", "Archived", "Tracking issues · All directions",
   ]);
+  await page.getByRole("combobox", {name: "More views"}).selectOption("delivered_today");
+  await expect(page.locator("#result-count")).toHaveText("Delivery count unavailable");
+  await activeFilter.click();
   await page.getByRole("searchbox").fill("Tpageone1");
   await page.getByRole("searchbox").press("Enter");
   await expect(page.locator("#result-count")).toHaveText("1 active package matching your search");
@@ -192,6 +201,17 @@ try {
   await expect(page.locator("#detail-content")).toContainText("order-page-one");
   await expect(page.locator("#detail-merchant")).toHaveText("Amazon");
   await expect(page.locator("#detail-title")).toHaveText("page-one");
+  const correction = page.locator("#correction");
+  await correction.locator("summary").click();
+  const correctionStatus = correction.getByRole("combobox", {name: "Status"});
+  await expect(correctionStatus).toHaveValue("");
+  await expect(correctionStatus).toHaveAttribute("required", "");
+  await correction.getByLabel("Reason").fill("Fixture correction");
+  await correction.getByRole("button", {name: "Save correction"}).click();
+  await expect(correctionStatus).toBeFocused();
+  await correction.getByLabel("Reason").fill("");
+  await page.goBack();
+  await expect(correctionStatus).toBeHidden();
   await expect(page.locator("#detail-content")).toContainText("Not reported yet");
   expect(await badgeColor(page.locator(".detail-badges").getByText("Inbound", {exact:true}))).toBe(directionFill);
   await page.getByRole("button", {name:"Edit", exact:true}).click();

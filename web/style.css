@@ -177,7 +177,7 @@ label {
   position: relative;
   flex: 1;
   max-width: 560px;
-  min-width: min(100%, 280px);
+  min-width: min(100%, 11rem);
 }
 #search input {
   padding-inline-end: 52px;
@@ -685,7 +685,7 @@ dialog {
   main { padding-block-start: var(--space-3); }
   #directions { gap: var(--space-1); margin-bottom: var(--space-3); }
   .status-heading, .global-issues, .result-count { margin-bottom: var(--space-2); }
-  #summary { gap: var(--space-1) var(--space-2); margin-bottom: var(--space-3); }
+  #summary { margin-bottom: var(--space-3); }
   #summary .kit-status-filter {
     grid-template-columns: auto minmax(0, 1fr);
     align-content: center;
@@ -697,7 +697,7 @@ dialog {
   #summary .kit-status-count { font-size: 1.125rem; }
   #summary .kit-status-label { font-size: 0.9375rem; line-height: 1.25; }
   .toolbar { gap: var(--space-2); margin-bottom: var(--space-2); }
-  #directions a { flex: 1 1 auto; padding-inline: var(--space-1); }
+  #directions a { flex: 1 0 auto; padding-inline: var(--space-1); }
   .address-locality.columns { grid-template-columns: 1fr 1fr; }
   .address-locality > :first-child { grid-column: 1 / -1; }
   #search { flex-basis: 100%; max-width: none; }

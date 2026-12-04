@@ -1,3 +1,9 @@
+## 0.8.30
+
+- Keep direction and carrier badges, and reserve strong emphasis for exceptions.
+  An unavailable delivery window now has its own count state, and status
+  corrections require an explicit choice.
+
 ## 0.8.29
 
 - Use shared status colors on shipments, pickups and connection checks. Keep
