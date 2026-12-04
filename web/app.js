@@ -755,7 +755,7 @@ async function load(append = false) {
         ],
         delivered_today: deliveryDay
           ? ["Nothing delivered today.", "Deliveries appear here when the carrier reports a delivery or you confirm one."]
-          : ["Today's deliveries are unavailable.", "Connect Home Assistant to use its timezone and delivery-day window."],
+          : ["Connect Home Assistant", "Packages uses its timezone to look up deliveries for today."],
         out_for_delivery: ["Nothing out for delivery.", "Packages appear here when the carrier starts the delivery run."],
         exceptions: ["No delivery exceptions.", "Carrier-reported exceptions and returns appear here."],
         tracking_issues: ["No tracking issues.", "Tracking errors appear here. New registrations in progress are not errors."],
@@ -797,7 +797,9 @@ async function load(append = false) {
       out_for_delivery: `${noun} out for delivery`, delivered_today: `${noun} delivered today`,
       exceptions: `${noun} with delivery exceptions`, tracking_issues: `${noun} with tracking issues`,
     };
-    byId("result-count").textContent = `${count}${visible.nextPage ? "+" : ""} ${descriptions[view] ?? noun}${search ? " matching your search" : ""}`;
+    byId("result-count").textContent = view === "delivered_today" && !deliveryDay
+      ? "Delivery count unavailable"
+      : `${count}${visible.nextPage ? "+" : ""} ${descriptions[view] ?? noun}${search ? " matching your search" : ""}`;
     nextPage = visible.nextPage;
     byId("more").hidden = !nextPage;
   } catch (error) {

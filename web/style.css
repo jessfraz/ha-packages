@@ -177,7 +177,7 @@ label {
   position: relative;
   flex: 1;
   max-width: 560px;
-  min-width: min(100%, 280px);
+  min-width: min(100%, 11rem);
 }
 #search input {
   padding-inline-end: 52px;
@@ -685,7 +685,7 @@ dialog {
   main { padding-block-start: var(--space-3); }
   #directions { gap: var(--space-1); margin-bottom: var(--space-3); }
   .status-heading, .global-issues, .result-count { margin-bottom: var(--space-2); }
-  #summary { gap: var(--space-1) var(--space-2); margin-bottom: var(--space-3); }
+  #summary { margin-bottom: var(--space-3); }
   #summary .kit-status-filter {
     grid-template-columns: auto minmax(0, 1fr);
     align-content: center;
