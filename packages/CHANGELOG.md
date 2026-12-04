@@ -1,3 +1,8 @@
+## 0.8.29
+
+- Use shared status colors on shipments, pickups and connection checks. Keep
+  direction labels muted and carrier branding separate.
+
 ## 0.8.28
 
 - Use the same quiet badge as “Label created” for Inbound and Outbound in
