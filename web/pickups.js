@@ -1,18 +1,19 @@
 // Physical operations have their own explicit review and durable receipts.
 // No tracking-agent credential is sufficient to open this admin-only view.
+import { createStatusBadge } from "./app-kit.js?v=__HA_KIT_ASSET_ID__";
 import { calendarDate, civilDay } from "./dates.js?v=__HA_APP_ASSET_ID__";
 import { carrierLabel, createCarrierBadge } from "./parcel-links.js?v=__HA_APP_ASSET_ID__";
 
 const pickupCarrierIds = new Set(["usps", "ups", "fedex"]);
 const states = {
-  pending: "Checking eligibility",
-  dispatching: "Awaiting carrier confirmation",
-  scheduled: "Scheduled",
-  cancel_pending: "Cancellation queued",
-  cancelling: "Awaiting cancellation",
-  cancelled: "Cancelled",
-  rejected: "Not scheduled",
-  unknown: "Outcome unknown",
+  pending: { label: "Checking eligibility", tone: "info" },
+  dispatching: { label: "Awaiting carrier confirmation", tone: "info" },
+  scheduled: { label: "Scheduled", tone: "success" },
+  cancel_pending: { label: "Cancellation queued", tone: "info" },
+  cancelling: { label: "Awaiting cancellation", tone: "info" },
+  cancelled: { label: "Cancelled", tone: "neutral" },
+  rejected: { label: "Not scheduled", tone: "danger" },
+  unknown: { label: "Outcome unknown", tone: "warning" },
 };
 const terminal = new Set(["scheduled", "cancelled", "rejected", "unknown"]);
 const trackingCarriers = { USPS: "usps", UspsShip: "usps", UPS: "ups", UPSDAP: "ups", FedEx: "fedex", FedExDefault: "fedex", FedexSmartPost: "fedex" };
@@ -194,7 +195,7 @@ export function installPickups(
     const row = node("div", undefined, "pickup-address-row");
     const details = node("div");
     details.append(node("strong", site.details.name));
-    if (site.is_default) details.append(node("span", "Default", "pickup-default-badge"));
+    if (site.is_default) details.append(createStatusBadge("Default"));
     details.append(node("p", addressText(site), "muted"));
     const actions = node("div", undefined, "actions");
     const edit = node("button", "Edit", "quiet");
@@ -304,13 +305,10 @@ export function installPickups(
     for (const record of records) {
       const card = node("article", undefined, "pickup-card");
       const heading = node("div", undefined, "pickup-heading");
+      const state = states[record.state] ?? { label: "Unknown", tone: "neutral" };
       heading.append(
         node("h3", carrierLabel(record.plan.carrier)),
-        node(
-          "span",
-          states[record.state] || "Unknown",
-          `pickup-state ${record.state}`,
-        ),
+        createStatusBadge(state.label, state.tone),
       );
       card.append(heading);
       card.append(

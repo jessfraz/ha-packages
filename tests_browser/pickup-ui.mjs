@@ -296,6 +296,8 @@ try {
   );
   await snapshot("list");
   await page.getByText("Pickup settings", { exact: true }).click();
+  const defaultSite = page.locator("#pickup-addresses").getByText("Default", {exact: true});
+  await expect(defaultSite).toHaveCSS("background-color", directionFill);
   await page
     .getByRole("button", { name: "Edit pickup address: Example site", exact: true })
     .click();
@@ -394,6 +396,8 @@ try {
     ),
   ).toBeVisible();
   expect(schedules).toBe(1);
+  const scheduled = page.locator("#pickup-records").getByText("Scheduled", {exact: true});
+  await expect(scheduled).toHaveAttribute("data-tone", "success");
   await snapshot("confirmation");
   let cancellations = 0;
   await page.route("**/v1/pickups/records/*/cancel", (route) => {

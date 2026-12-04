@@ -169,7 +169,10 @@ export function installAmazonSettings(root, request, onUnauthorized) {
   function render() {
     const connected = status?.state === "connected";
     const challenged = connected && status.challenge_required === true;
-    byId("amazon-state").textContent = status?.state === "auth_required"
+    const state = byId("amazon-state");
+    state.dataset.tone = challenged || status?.state === "auth_required" ? "warning"
+      : !connected ? "neutral" : status.imports_enabled ? "success" : "info";
+    state.textContent = status?.state === "auth_required"
       ? "Sign-in required"
       : challenged ? "Verification required"
       : connected ? status.imports_enabled ? "Connected" : previewed ? "Signed in · preview checked" : "Signed in · preview required"

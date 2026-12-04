@@ -9,6 +9,7 @@ class Node extends EventTarget {
     this.id = id;
     this.tagName = tagName;
     this.children = [];
+    this.dataset = {};
     this.textContent = "";
     this.value = "";
     this.hidden = false;
@@ -201,11 +202,13 @@ test("malformed previews cannot enable imports or render partial data", async ()
 
 test("enabling, refresh and disconnect follow the explicit connection state", async () => {
   const ui = setup(connected);
+  assert.equal(ui.node("state").dataset.tone, "info");
   ui.replies.push({ packages: [], deferred: 0, complete: true, has_more: false });
   await ui.click("preview");
   ui.replies.push({ ...connected, imports_enabled: true });
   await ui.click("enable");
   assert.equal(ui.calls[1].path, "v1/amazon/enable");
+  assert.equal(ui.node("state").dataset.tone, "success");
   assert.equal(ui.node("enable").hidden, true);
   assert.equal(ui.node("refresh").hidden, false);
   ui.replies.push(null);
@@ -215,6 +218,7 @@ test("enabling, refresh and disconnect follow the explicit connection state", as
   await ui.click("disconnect");
   assert.equal(ui.calls[3].method, "DELETE");
   assert.equal(ui.node("state").textContent, "Not connected");
+  assert.equal(ui.node("state").dataset.tone, "neutral");
   assert.equal(ui.node("preview").hidden, true);
   assert.match(ui.node("message").textContent, /Saved packages and history/);
 });
