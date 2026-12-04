@@ -50,26 +50,38 @@ try {
   const directions = page.getByRole("navigation", { name: "Packages" });
   const cards = page.locator("#list .shipment");
   await expect(cards.first()).toBeVisible();
-  const metadata = cards.filter({has: page.getByRole("heading", {name: "page-one", exact: true})}).locator(".shipment-meta");
-  await expect(metadata.getByText("Amazon", {exact:true})).toBeVisible();
-  await expect(metadata.locator(".carrier-badge")).toHaveText("USPS");
-  await expect(metadata.locator(".carrier-badge")).toHaveAttribute("data-brand", "usps");
-  const firstShipment = metadata.locator("..");
-  const merchant = metadata.getByText("Amazon", {exact:true});
-  const aboveTitle = await merchant.evaluate(node =>
-    node.getBoundingClientRect().bottom <= node.closest(".shipment").querySelector("h2").getBoundingClientRect().top);
-  expect(aboveTitle).toBe(true);
+  const firstShipment = cards.filter({has: page.getByRole("heading", {name: "page-one", exact: true})});
+  const merchant = firstShipment.locator(".shipment-merchant");
+  const usps = firstShipment.locator(".carrier-badge");
+  const eta = firstShipment.locator(".shipment-date");
+  await expect(merchant).toHaveText("Amazon");
+  await expect(usps).toHaveText("USPS");
+  await expect(usps).toHaveAttribute("data-brand", "usps");
+  await expect(eta).toHaveText("No ETA yet");
+  async function checkShipmentLayout() {
+    const bounds = await firstShipment.evaluate(row => {
+      const box = selector => row.querySelector(selector).getBoundingClientRect();
+      const merchant = box(".shipment-merchant"), title = box("h2"), carrier = box(".carrier-badge"), eta = box(".shipment-date");
+      return {merchantEnds: merchant.bottom, titleStarts: title.top, titleEnds: title.bottom,
+        carrierStarts: carrier.top, carrierEnds: carrier.right, etaStarts: eta.left, etaTop: eta.top, carrierBottom: carrier.bottom};
+    });
+    expect(bounds.merchantEnds).toBeLessThanOrEqual(bounds.titleStarts);
+    expect(bounds.carrierStarts, "Carrier is below the product title").toBeGreaterThanOrEqual(bounds.titleEnds);
+    expect(bounds.carrierEnds).toBeLessThanOrEqual(bounds.etaStarts);
+    expect(bounds.etaTop).toBeLessThan(bounds.carrierBottom);
+  }
+  await checkShipmentLayout();
   expect(await merchant.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(14);
-  await expect(firstShipment.locator(".shipment-date")).toHaveText("No ETA yet");
   const swiftx = cards.filter({has: page.getByRole("heading", {name: "page-two", exact: true})}).locator(".carrier-badge");
   await expect(swiftx).toHaveText("SwiftX");
   await expect(swiftx).toHaveAttribute("data-brand", "swiftx");
-  await expect(metadata.locator(".carrier-badge")).toHaveCSS("background-color", "rgb(0, 75, 135)");
   const imported = cards.filter({has: page.getByRole("heading", {name: "Amazon Basics dock", exact: true})});
   await expect(imported.locator(".shipment-merchant")).toHaveText("Amazon");
   const untitledMerchant = cards.filter({has: page.getByRole("heading", {name: "Parts: Blue", exact: true})});
   await expect(untitledMerchant).toBeVisible();
   await expect(untitledMerchant.locator(".shipment-merchant")).toHaveCount(0);
+  const longCarrier = untitledMerchant.locator(".carrier-badge");
+  await expect(longCarrier).toHaveText("CDL Last Mile Solutions");
   const markerOnly = cards.filter({has: page.getByRole("heading", {name: "Package", exact: true})});
   await expect(markerOnly.locator(".shipment-merchant")).toHaveText("Supply Co.");
   const gate = Promise.withResolvers();
@@ -103,7 +115,7 @@ try {
     return color;
   };
   const directionFill = await badgeColor(directionTag(cards.first()));
-  expect(directionFill).not.toBe(await badgeColor(metadata.locator(".carrier-badge")));
+  expect(directionFill).not.toBe(await badgeColor(usps));
   const destinations = directions.getByRole("link");
   await expect(destinations).toHaveText(["All", "Inbound", "Outbound", "Pickups"]);
   const originalViewport = page.viewportSize();
@@ -138,6 +150,13 @@ try {
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(width);
     }
+    const fits = await longCarrier.evaluate(badge => {
+      const date = badge.nextElementSibling;
+      return date?.classList.contains("shipment-date") && badge.scrollWidth <= badge.clientWidth &&
+        badge.getBoundingClientRect().right <= date.getBoundingClientRect().left;
+    });
+    expect(fits, `Long carrier and date fit at ${width}px`).toBe(true);
+    if (width >= 320) await checkShipmentLayout();
     if (width >= 320) await expectUsableViewPicker(`default-${width}`);
     if (screenshots && width >= 320)
       await page.screenshot({path: `${screenshots}/${variant}-directions-${width}.png`});

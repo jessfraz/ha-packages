@@ -3526,17 +3526,25 @@ async fn pickup_combined_app_kit_ui_uses_real_admission_and_durable_receipts() {
                 .await
                 .unwrap();
         }
-        for (key, title, merchant, namespace) in [
+        for (key, title, merchant, namespace, carrier) in [
             (
                 "brand",
                 "Amazon: Amazon Basics dock",
                 None,
                 Some("amazon-account"),
+                "USPS",
             ),
-            ("series", "Parts: Blue", None, None),
-            ("empty", "Supply Co.: SUPPLY CO.:", Some("Supply Co."), None),
+            ("series", "Parts: Blue", None, None, "ColumbusLastMile"),
+            (
+                "empty",
+                "Supply Co.: SUPPLY CO.:",
+                Some("Supply Co."),
+                None,
+                "USPS",
+            ),
         ] {
             let mut shipment = input(key);
+            shipment.tracking.carrier = Some(carrier.parse().unwrap());
             shipment.title = title.into();
             shipment.merchant = merchant.map(String::from);
             shipment.source = namespace.map(|namespace| Source {
