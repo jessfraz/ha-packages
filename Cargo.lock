@@ -1023,13 +1023,13 @@ dependencies = [
 
 [[package]]
 name = "ha-app-kit-ha"
-version = "0.1.21"
-source = "git+https://github.com/jessfraz/ha-app-kit?tag=v0.1.21#04b692c22ce7a70ae1f0ed3d3c852932fd6a4f9a"
+version = "0.1.22"
+source = "git+https://github.com/jessfraz/ha-app-kit?tag=v0.1.22#9cc58414df2664b4f6b9133046b8cae40c95b6df"
 
 [[package]]
 name = "ha-app-kit-runtime"
-version = "0.1.21"
-source = "git+https://github.com/jessfraz/ha-app-kit?tag=v0.1.21#04b692c22ce7a70ae1f0ed3d3c852932fd6a4f9a"
+version = "0.1.22"
+source = "git+https://github.com/jessfraz/ha-app-kit?tag=v0.1.22#9cc58414df2664b4f6b9133046b8cae40c95b6df"
 dependencies = [
  "reqwest",
  "schemars",
@@ -1040,8 +1040,8 @@ dependencies = [
 
 [[package]]
 name = "ha-app-ui"
-version = "0.1.21"
-source = "git+https://github.com/jessfraz/ha-app-kit?tag=v0.1.21#04b692c22ce7a70ae1f0ed3d3c852932fd6a4f9a"
+version = "0.1.22"
+source = "git+https://github.com/jessfraz/ha-app-kit?tag=v0.1.22#9cc58414df2664b4f6b9133046b8cae40c95b6df"
 
 [[package]]
 name = "hashbrown"
@@ -1725,7 +1725,7 @@ dependencies = [
 
 [[package]]
 name = "packages"
-version = "0.8.30"
+version = "0.8.31"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
