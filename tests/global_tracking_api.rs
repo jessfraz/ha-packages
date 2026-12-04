@@ -415,8 +415,10 @@ impl App {
             _directory: directory,
             store,
             server,
+            // AfterShip spaces real requests one second apart, even on loopback.
+            // A fallback can spend four seconds in those waits before CI scheduling.
             client: Client::builder()
-                .timeout(Duration::from_secs(5))
+                .timeout(Duration::from_secs(15))
                 .build()
                 .unwrap(),
             url,
