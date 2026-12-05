@@ -123,7 +123,8 @@ const shipmentTones = {
 };
 function statusBadge(status) {
   const known = Object.hasOwn(labels, status) ? status : "unknown";
-  return createStatusBadge(labels[known], shipmentTones[known] ?? "neutral");
+  const tone = shipmentTones[known];
+  return createStatusBadge(labels[known], tone === "warning" || tone === "danger" ? tone : "neutral");
 }
 
 function signatureLabel(shipment) {
@@ -191,7 +192,7 @@ function shipmentBadges(shipment, className) {
   else if (!manuallyCompleted(shipment) && shipment.sync.registration_state === "rejected")
     badges.append(createStatusBadge("Registration needs attention", "danger"));
   if (shipment.signature_required === true || shipment.carrier_tracking?.signed_by)
-    badges.append(createStatusBadge(signatureLabel(shipment), "partial"));
+    badges.append(createStatusBadge(signatureLabel(shipment)));
   return badges;
 }
 
@@ -684,9 +685,9 @@ async function load(append = false) {
     renderServiceStatus(system, true);
     updateNavigation();
     shipmentFilters.update([
-      { id: "active", label: metricLabels.active, count: summary.active, tone: "info" },
-      { id: "out_for_delivery", label: metricLabels.out_for_delivery, count: summary.out_for_delivery, tone: "warning" },
-      { id: "delivered", label: metricLabels.delivered, count: summary.delivered, tone: "success" },
+      { id: "active", label: metricLabels.active, count: summary.active, tone: "neutral" },
+      { id: "out_for_delivery", label: metricLabels.out_for_delivery, count: summary.out_for_delivery, tone: "neutral" },
+      { id: "delivered", label: metricLabels.delivered, count: summary.delivered, tone: "neutral" },
       { id: "exceptions", label: metricLabels.exceptions, count: summary.exceptions, tone: "danger" },
     ], view);
     const issues = byId("tracking-issues");
@@ -857,7 +858,7 @@ function renderInstallation(report) {
     : "";
   setInstallationSummary(
     attention ? `${attention} need attention` : "Checks passed",
-    attention ? "warning" : "success",
+    attention ? "warning" : "neutral",
   );
   const installation = byId("installation");
   installationNeedsAttention = attention > 0;
