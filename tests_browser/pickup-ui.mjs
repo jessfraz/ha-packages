@@ -139,6 +139,11 @@ try {
   const transit = imported.getByText("In transit", {exact: true});
   const delivery = untitledMerchant.getByText("Out for delivery", {exact: true});
   const exception = markerOnly.getByText("Delivery exception", {exact: true});
+  const lead = page.locator("#list .shipment.kit-lead");
+  await expect(lead).toHaveCount(1);
+  await expect(lead.getByRole("heading", {name: "Package", exact: true})).toBeVisible();
+  await expect(cards.first()).toHaveAttribute("data-shipment-id", await lead.getAttribute("data-shipment-id"));
+
   await expect(transit).toHaveCSS("background-color", directionFill);
   await expect(transit).toHaveCSS("color", neutralInk);
   await expect(delivery).toHaveAttribute("data-tone", "warning");
@@ -237,6 +242,7 @@ try {
   const searchResult = page.locator("#list .shipment");
   await expect(searchResult).toHaveAttribute("href", /shipment=/);
   await expect(directionTag(searchResult)).toBeVisible();
+  await expect(lead).toHaveCount(0);
   await expect(searchResult).not.toContainText("TESTPAGEONE123");
   await expect(searchResult).not.toContainText("order-page-one");
   await searchResult.press("Enter");
