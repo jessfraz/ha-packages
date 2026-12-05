@@ -1,3 +1,8 @@
+## 0.8.33
+
+- Feature an exception or an out-for-delivery package, then list the remaining
+  shipments with their direction, status and tracking actions.
+
 ## 0.8.32
 
 - Keep the status rail and the carrier’s colored edge. Use neutral dates,

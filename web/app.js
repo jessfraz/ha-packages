@@ -702,7 +702,14 @@ async function load(append = false) {
     list.querySelector(".empty")?.remove();
     const retained = new Set();
     let position = append ? existing.size : 0;
-    for (const shipment of visible.items) {
+    // Only promote a shipment from this result's first page. Loading more
+    // preserves both the lead and the reader's position.
+    const lead = !append && ["active", "out_for_delivery", "exceptions", "tracking_issues", "all"].includes(view)
+      ? page.items.find(shipment => shipment.sync.last_error || shipmentTones[shipment.status] === "danger")
+        ?? page.items.find(shipment => shipment.status === "out_for_delivery")
+      : null;
+    const rows = lead ? [lead, ...visible.items.filter(item => item.id !== lead.id)] : visible.items;
+    for (const shipment of rows) {
       if (retained.has(shipment.id)) continue;
       retained.add(shipment.id);
       let row = existing.get(shipment.id);
@@ -719,11 +726,14 @@ async function load(append = false) {
         else params.delete("section");
         return params;
       });
+      const featured = append ? row.classList.contains("kit-lead") : shipment === lead;
+      row.classList.toggle("kit-lead", featured);
+      row.classList.toggle("kit-ledger-row", !featured);
       row.dataset.tone = shipmentTones[shipment.status] ?? "neutral";
       const copy = element("div", undefined, "kit-row-copy");
       const {merchant, title} = shipmentHeading(shipment);
       if (merchant) copy.append(element("span", merchant, "shipment-merchant"));
-      copy.append(element("h2", title));
+      copy.append(element("h2", title, featured ? "kit-lead-title" : undefined));
       const delivery = deliveryDescription(shipment, new Date(), deliveryTimeZone, view === "delivered_today");
       const date = element("span", delivery.summary, "shipment-date");
       date.classList.toggle("reported", delivery.reported);
