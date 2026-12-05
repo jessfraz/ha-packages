@@ -1,3 +1,9 @@
+## 0.8.32
+
+- Keep the status rail and the carrier’s colored edge. Use neutral dates,
+  routine status badges and selected filters so out-for-delivery and exception
+  badges stand out.
+
 ## 0.8.31
 
 - Keep settings badges in one piece at narrow widths and preserve the selected

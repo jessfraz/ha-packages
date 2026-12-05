@@ -103,22 +103,67 @@ try {
   await expect(page.locator("#detail")).toBeVisible();
   await page.goBack();
   await expect(page.locator("#detail")).toBeHidden();
+  const delivered = cards.filter({has: page.getByRole("heading", {name: "Delivered parcel", exact: true})});
+  const deliveredBadge = delivered.getByText("Delivered", {exact: true});
+  await expect(deliveredBadge).toHaveAttribute("data-tone", "neutral");
   await page.locator("#summary").getByRole("button", {name: /active/i}).click();
   const directionTag = card => card.locator(".kit-row-status").getByText(/^(Inbound|Outbound)$/);
   await expect(directionTag(cards.first())).toHaveText(["Inbound"]);
-  const badgeColor = async badge => {
-    let color;
+  async function style(locator, property) {
+    let value;
     await expect.poll(async () => {
-      color = await badge.evaluate(node => getComputedStyle(node).backgroundColor);
-      return color;
-    }).toMatch(/.+/);
-    return color;
-  };
+      value = await locator.evaluate((node, key) => getComputedStyle(node).getPropertyValue(key), property);
+      return value;
+    }).not.toBe("");
+    return value;
+  }
+  const badgeColor = badge => style(badge, "background-color");
   const quietStatus = firstShipment.getByText("Awaiting pickup", {exact: true});
   const directionFill = await badgeColor(quietStatus);
+  const neutralInk = await style(quietStatus, "color");
+  const paper = await badgeColor(firstShipment);
+  expect(directionFill).not.toBe(paper);
+  expect(directionFill).not.toBe("rgba(0, 0, 0, 0)");
   await expect(directionTag(firstShipment)).toHaveCSS("background-color", directionFill);
+  await expect(directionTag(firstShipment)).toHaveCSS("color", neutralInk);
   await expect(directionTag(firstShipment)).toHaveCSS("border-top-style", "none");
-  expect(directionFill).not.toBe(await badgeColor(usps));
+  async function expectCarrier(badge) {
+    await expect(badge).toHaveCSS("background-color", paper);
+    await expect(badge).toHaveCSS("color", neutralInk);
+    await expect(badge).toHaveCSS("border-inline-start-width", "2px");
+    return style(badge, "border-inline-start-color");
+  }
+  const uspsEdge = await expectCarrier(usps);
+  expect(await expectCarrier(swiftx)).not.toBe(uspsEdge);
+
+  const transit = imported.getByText("In transit", {exact: true});
+  const delivery = untitledMerchant.getByText("Out for delivery", {exact: true});
+  const exception = markerOnly.getByText("Delivery exception", {exact: true});
+  await expect(transit).toHaveCSS("background-color", directionFill);
+  await expect(transit).toHaveCSS("color", neutralInk);
+  await expect(delivery).toHaveAttribute("data-tone", "warning");
+  await expect(exception).toHaveAttribute("data-tone", "danger");
+  const pillFills = await Promise.all([transit, delivery, exception].map(badgeColor));
+  expect(new Set(pillFills).size, "Delivery day and exceptions have distinct emphasis").toBe(3);
+  const rails = await Promise.all([firstShipment, imported, untitledMerchant, markerOnly].map(
+    card => style(card, "border-inline-start-color"),
+  ));
+  expect(new Set(rails).size, "Shipment status remains visible on each card edge").toBe(4);
+  for (const card of [imported, untitledMerchant]) {
+    const date = card.locator(".shipment-date");
+    await expect(date).toHaveText(/^Expected /);
+    await expect(date).toHaveCSS("color", neutralInk);
+  }
+  const metric = name => page.locator("#summary").getByRole("button", {name}).locator(".kit-status-count");
+  for (const name of [/active/i, /out for delivery/i, /delivered/i]) {
+    await expect(metric(name)).toHaveText(/^[1-9]\d*$/);
+    await expect(metric(name)).toHaveCSS("color", neutralInk);
+  }
+  const exceptionInk = await style(exception, "color");
+  expect(exceptionInk).not.toBe(neutralInk);
+  await expect(metric(/exceptions/i)).toHaveText("1");
+  await expect(metric(/exceptions/i)).toHaveCSS("color", exceptionInk);
+  await expect(page.locator("#summary [aria-pressed=true]")).toHaveCSS("background-color", directionFill);
   const destinations = directions.getByRole("link");
   await expect(destinations).toHaveText(["All", "Inbound", "Outbound", "Pickups"]);
   const originalViewport = page.viewportSize();
@@ -235,7 +280,8 @@ try {
   await expect(issue).toContainText("Carrier review");
   await expect(issue.locator(".carrier-badge")).toHaveText("UPS");
   await expect(issue.locator(".carrier-badge")).toHaveAttribute("data-brand", "ups");
-  const upsColor = await badgeColor(issue.locator(".carrier-badge"));
+  const upsEdge = await expectCarrier(issue.locator(".carrier-badge"));
+  expect(upsEdge).not.toBe(uspsEdge);
   await expect(directionTag(issue)).toHaveText(["Outbound"]);
   expect(await badgeColor(directionTag(issue))).toBe(directionFill);
   await issue.click();
@@ -245,6 +291,8 @@ try {
   await expect(issue).toBeFocused();
   await directions.getByRole("link", {name: "Outbound"}).click();
   await expect(directionTag(cards.filter({hasText: "Carrier review"}))).toHaveText(["Outbound"]);
+  await expect(metric(/exceptions/i)).toHaveText("0");
+  await expect(metric(/exceptions/i)).toHaveCSS("color", neutralInk);
   await page.getByRole("link", {name: "Inbound", exact: true}).click();
   await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "Pickups", exact: true }).click();
@@ -252,7 +300,7 @@ try {
   await expect(page.locator("#show-pickups")).toHaveAttribute("aria-current", "page");
   const enabledUps = page.getByRole("list", {name: "Enabled pickup carriers"}).getByRole("listitem").filter({hasText: "UPS"});
   await expect(enabledUps).toHaveText("UPS");
-  await expect(enabledUps.locator(".carrier-badge")).toHaveCSS("background-color", upsColor);
+  expect(await expectCarrier(enabledUps.locator(".carrier-badge"))).toBe(upsEdge);
   expect(new URL(page.url()).hash).toContain("page=pickups");
   await page.clock.fastForward(31_000);
   await page.getByRole("link", { name: "Inbound", exact: true }).click();
