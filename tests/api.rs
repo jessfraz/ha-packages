@@ -3526,33 +3526,63 @@ async fn pickup_combined_app_kit_ui_uses_real_admission_and_durable_receipts() {
                 .await
                 .unwrap();
         }
-        for (key, title, merchant, namespace, carrier) in [
+        for (key, title, merchant, namespace, carrier, status) in [
             (
                 "brand",
                 "Amazon: Amazon Basics dock",
                 None,
                 Some("amazon-account"),
                 "USPS",
+                Status::InTransit,
             ),
-            ("series", "Parts: Blue", None, None, "ColumbusLastMile"),
+            (
+                "series",
+                "Parts: Blue",
+                None,
+                None,
+                "ColumbusLastMile",
+                Status::OutForDelivery,
+            ),
             (
                 "empty",
                 "Supply Co.: SUPPLY CO.:",
                 Some("Supply Co."),
                 None,
                 "USPS",
+                Status::Failure,
+            ),
+            (
+                "received",
+                "Delivered parcel",
+                None,
+                None,
+                "USPS",
+                Status::Delivered,
             ),
         ] {
             let mut shipment = input(key);
-            shipment.tracking.carrier = Some(carrier.parse().unwrap());
+            let carrier = carrier.parse().unwrap();
+            shipment.tracking.carrier = Some(carrier);
             shipment.title = title.into();
             shipment.merchant = merchant.map(String::from);
             shipment.source = namespace.map(|namespace| Source {
                 namespace: namespace.into(),
                 key: key.into(),
             });
+            let tracker = packages::shipping_api::types::Tracker {
+                provider: Default::default(),
+                id: format!("trk_{key}"),
+                tracking_code: shipment.tracking.number.clone(),
+                carrier,
+                status,
+                public_url: None,
+                carrier_tracking: CarrierTracking {
+                    estimated_delivery_at: Some("2031-02-17T12:00:00Z".into()),
+                    ..Default::default()
+                },
+            };
             app.store
-                .create(shipment, "owner", key, None)
+                .create(shipment, "owner", key, Some(&tracker))
                 .await
                 .unwrap();
         }
