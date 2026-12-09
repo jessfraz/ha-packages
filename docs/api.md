@@ -62,8 +62,10 @@ is unavailable or backing off; a retry never bypasses provider verification.
 Shipment creates require `Idempotency-Key`. The committed response survives
 restarts; retrying the same request returns it. A different input with the same
 key returns `409`. A normalized tracking number belongs to exactly one record,
-including archived packages, other carriers and either direction. A duplicate
-create or tracking edit returns `409 tracking_duplicate` with the existing
+including archived packages, other carriers and either direction. Registry
+lookups and duplicate checks ignore ASCII case; carrier requests and recipient
+links preserve the spelling of case-sensitive labels, including Veho references.
+A duplicate create or tracking edit returns `409 tracking_duplicate` with the existing
 shipment's ID before contacting a provider. Open that shipment or restore it
 if archived; archiving never releases its number. Concurrent admissions reserve
 the number across providers until saved. Source references can link several

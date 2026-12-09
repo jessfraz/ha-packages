@@ -347,6 +347,7 @@ fn provider_response(provider: ProviderId, method: &str, target: &str, body: &[u
                 match request.slug[0].as_str() {
                     "speedx" => Some("speedx"),
                     "swiftx" => Some("swiftx"),
+                    "veho" => Some("veho"),
                     "bettertrucks" => Some("bettertrucks"),
                     "amazon" => Some("amazon"),
                     "sf-express" => Some("sf-express"),
@@ -514,6 +515,92 @@ async fn duplicate(response: Response, existing: Uuid) {
     let failure: Failure = response.json().await.unwrap();
     assert_eq!(failure.error_code.as_deref(), Some("tracking_duplicate"));
     assert!(failure.message.contains(&existing.to_string()));
+}
+
+#[tokio::test]
+async fn veho_keeps_label_case_through_registration_lookup_replay_and_correction() {
+    let app = App::new(false).await;
+    let label = "abCdef01234567890";
+    let original = input(label, Some(Carrier::Veho), Direction::Inbound);
+    let response = app.create(&original, "veho-label").send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let saved: Shipment = response.json().await.unwrap();
+    // The fixture's tracker ID echoes the actual tracking number it received.
+    assert_eq!(saved.sync.tracker_id, Some(format!("as_{label}")));
+    assert_eq!(saved.tracking.number, label);
+    let found = app.store.resolve_reference(label, None).await.unwrap();
+    assert_eq!(found.id, saved.id);
+    assert_eq!(found.tracking.number, label);
+
+    let replay: Shipment = app
+        .create(&original, "veho-label")
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(replay.id, saved.id);
+    let changed_case = InputTracking {
+        number: label.to_ascii_lowercase(),
+        ..original.tracking.clone()
+    };
+    let collision = CreateShipment {
+        tracking: changed_case.clone(),
+        ..original
+    };
+    duplicate(
+        app.create(&collision, "veho-duplicate")
+            .send()
+            .await
+            .unwrap(),
+        saved.id,
+    )
+    .await;
+    assert_eq!(app.aftership.registrations(), 1);
+
+    let response = app
+        .patch(&saved, changed_case.clone())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let corrected: Shipment = response.json().await.unwrap();
+    assert_eq!(corrected.id, saved.id);
+    assert_eq!(corrected.tracking.number, changed_case.number);
+    assert_eq!(
+        corrected.sync.tracker_id,
+        Some(format!("as_{}", changed_case.number))
+    );
+    assert_eq!(app.aftership.registrations(), 2);
+    app.close().await;
+}
+
+#[tokio::test]
+async fn editing_an_auto_detected_label_keeps_the_verified_spelling_and_tracker() {
+    let app = App::new(false).await;
+    let original = input("mIxEd12345", None, Direction::Inbound);
+    let response = app
+        .create(&original, "detected-label")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let saved: Shipment = response.json().await.unwrap();
+    assert_eq!(saved.tracking.carrier, Carrier::Usps);
+    assert_eq!(saved.tracking.number, original.tracking.number);
+    let calls = app.calls();
+    let response = app
+        .patch(&saved, saved.tracking.clone().into())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let edited: Shipment = response.json().await.unwrap();
+    assert_eq!(edited.tracking, saved.tracking);
+    assert_eq!(edited.sync.tracker_id, saved.sync.tracker_id);
+    assert_eq!(app.calls(), calls);
+    app.close().await;
 }
 
 #[tokio::test]

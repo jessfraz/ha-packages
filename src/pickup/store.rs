@@ -525,7 +525,7 @@ impl Store {
         }
         if !plan.tracking.is_empty() {
             let mut query = QueryBuilder::<Sqlite>::new(
-                "SELECT tracking_number,tracking_carrier,(registration_state='registered' AND tracker_id IS NOT NULL AND archived=0) FROM shipments WHERE tracking_number IN (",
+                "SELECT upper(tracking_number),tracking_carrier,(registration_state='registered' AND tracker_id IS NOT NULL AND archived=0) FROM shipments WHERE tracking_number COLLATE NOCASE IN (",
             );
             let mut values = query.separated(",");
             for tracking in &plan.tracking {
@@ -703,7 +703,7 @@ impl Store {
             return Ok(Vec::new());
         }
         let mut query = QueryBuilder::<Sqlite>::new(
-            "SELECT tracking_number,tracking_carrier,(registration_state='registered' AND tracker_id IS NOT NULL AND archived=0) FROM shipments WHERE tracking_number IN (",
+            "SELECT upper(tracking_number),tracking_carrier,(registration_state='registered' AND tracker_id IS NOT NULL AND archived=0) FROM shipments WHERE tracking_number COLLATE NOCASE IN (",
         );
         let mut values = query.separated(",");
         for value in tracking {
