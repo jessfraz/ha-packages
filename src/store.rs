@@ -206,25 +206,48 @@ pub fn validate_admission(tracking: &InputTracking) -> Result<(), Error> {
     Ok(())
 }
 
-pub fn normalize_tracking<C>(tracking: &mut Tracking<C>) -> Result<(), Error> {
-    normalize_number(&mut tracking.number)
+// These existing carrier products use uppercase labels (including the pickup
+// and Amazon import paths). Other products and auto-detection receive the
+// label as printed; merchant references such as Veho's can be case-sensitive.
+pub(crate) fn uppercase_label(carrier: Option<Carrier>) -> bool {
+    matches!(
+        carrier,
+        Some(
+            Carrier::Usps
+                | Carrier::UspsShip
+                | Carrier::Ups
+                | Carrier::UpsDap
+                | Carrier::UpsIparcel
+                | Carrier::UpsMailInnovations
+                | Carrier::FedEx
+                | Carrier::FedExDefault
+                | Carrier::BetterTrucks
+                | Carrier::AmazonAccount
+                | Carrier::AmazonMcf
+                | Carrier::AmazonShipping
+                | Carrier::AmazonMws
+        )
+    )
 }
 
-fn normalize_number(number: &mut String) -> Result<(), Error> {
+pub fn normalize_tracking(tracking: &mut Tracking) -> Result<(), Error> {
+    normalize_number(&mut tracking.number, Some(tracking.carrier))
+}
+
+fn normalize_number(number: &mut String, carrier: Option<Carrier>) -> Result<(), Error> {
     if number.trim().is_empty() {
         return Err(Error::TrackingRequired);
     }
     valid_text(number, "tracking number", 200)?;
-    *number = number
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .flat_map(char::to_uppercase)
-        .collect();
+    number.retain(|c| !c.is_whitespace());
+    if uppercase_label(carrier) {
+        number.make_ascii_uppercase();
+    }
     Ok(())
 }
 
 fn normalize_input_tracking(tracking: &mut InputTracking) -> Result<(), Error> {
-    normalize_number(&mut tracking.number)?;
+    normalize_number(&mut tracking.number, tracking.carrier)?;
     if let Some(url) = &tracking.recipient_url {
         let canonical = crate::shipping_api::doordash::normalize_recipient_url(url)
             .map_err(|_| Error::InvalidRecipientLink)?;
@@ -242,7 +265,7 @@ fn normalize_input_tracking(tracking: &mut InputTracking) -> Result<(), Error> {
     Ok(())
 }
 
-fn create_fingerprint(input: &CreateShipment) -> Result<String, Error> {
+fn create_fingerprint(input: &CreateShipment, exact_label: bool) -> Result<String, Error> {
     #[derive(serde::Serialize)]
     struct FingerprintTracking<'a> {
         carrier: Option<String>,
@@ -266,6 +289,13 @@ fn create_fingerprint(input: &CreateShipment) -> Result<String, Error> {
 
     // Existing replays hashed normalized lowercase carriers before the API
     // exposed canonical names. New optional fields must not change old hashes.
+    let legacy_number;
+    let number = if exact_label {
+        &input.tracking.number
+    } else {
+        legacy_number = input.tracking.number.to_uppercase();
+        &legacy_number
+    };
     let payload = Fingerprint {
         title: &input.title,
         direction: (input.direction == Direction::Outbound).then_some(input.direction),
@@ -274,15 +304,20 @@ fn create_fingerprint(input: &CreateShipment) -> Result<String, Error> {
         signature_required: input.signature_required,
         tracking: FingerprintTracking {
             carrier: input.tracking.carrier.as_ref().map(Carrier::as_db_key),
-            number: &input.tracking.number,
+            number,
             recipient_url: &input.tracking.recipient_url,
         },
         source: &input.source,
     };
-    Ok(Sha256::digest(serde_json::to_vec(&payload)?)
+    let digest: String = Sha256::digest(serde_json::to_vec(&payload)?)
         .iter()
         .map(|byte| format!("{byte:02x}"))
-        .collect())
+        .collect();
+    if exact_label && !uppercase_label(input.tracking.carrier) {
+        Ok(format!("label:{digest}"))
+    } else {
+        Ok(digest)
+    }
 }
 
 fn validate_source(source: &Source) -> Result<(), Error> {
@@ -538,16 +573,12 @@ impl Store {
         let shipment = if let Ok(id) = Uuid::parse_str(reference) {
             self.get(id).await?
         } else {
-            let mut tracking = Tracking {
-                carrier: (),
-                number: reference.to_owned(),
-                recipient_url: None,
-            };
-            normalize_tracking(&mut tracking)?;
+            let mut number = reference.to_owned();
+            normalize_number(&mut number, None)?;
             let ids = sqlx::query_scalar::<_, String>(
-                "SELECT id FROM shipments WHERE tracking_number=? LIMIT 2",
+                "SELECT id FROM shipments WHERE tracking_number=? COLLATE NOCASE LIMIT 2",
             )
-            .bind(&tracking.number)
+            .bind(number)
             .fetch_all(&self.pool)
             .await?;
             match ids.as_slice() {
@@ -600,7 +631,7 @@ impl Store {
         let Some((fingerprint, response)) = saved else {
             return Ok(None);
         };
-        if fingerprint != create_fingerprint(input)? {
+        if fingerprint != create_fingerprint(input, fingerprint.starts_with("label:"))? {
             return Err(Error::Conflict(
                 "Idempotency-Key was already used for different input".into(),
             ));
@@ -629,7 +660,6 @@ impl Store {
         key: &str,
         verified: Option<&Tracker>,
     ) -> Result<Shipment, Error> {
-        let fingerprint = create_fingerprint(&input)?;
         if let Some((saved_hash, response)) = sqlx::query_as::<_, (String, String)>(
             "SELECT fingerprint, response FROM idempotency WHERE actor_id = ? AND key = ?",
         )
@@ -638,7 +668,7 @@ impl Store {
         .fetch_optional(&mut **tx)
         .await?
         {
-            if saved_hash != fingerprint {
+            if saved_hash != create_fingerprint(&input, saved_hash.starts_with("label:"))? {
                 return Err(Error::Conflict(
                     "Idempotency-Key was already used for different input".into(),
                 ));
@@ -651,7 +681,10 @@ impl Store {
                 .map(|tracker| tracker.carrier)
                 .or(input.tracking.carrier)
                 .ok_or(Error::CarrierRequired)?,
-            number: input.tracking.number.clone(),
+            number: verified
+                .map(|tracker| &tracker.tracking_code)
+                .unwrap_or(&input.tracking.number)
+                .clone(),
             recipient_url: input.tracking.recipient_url.clone(),
         };
         Self::check_tracking_number(tx, id, &tracking.number).await?;
@@ -672,7 +705,7 @@ impl Store {
         sqlx::query("INSERT INTO idempotency (actor_id,key,fingerprint,response) VALUES (?,?,?,?)")
             .bind(actor)
             .bind(key)
-            .bind(fingerprint)
+            .bind(create_fingerprint(&input, true)?)
             .bind(serde_json::to_string(&shipment)?)
             .execute(&mut **tx)
             .await?;
@@ -795,7 +828,7 @@ impl Store {
         .fetch_optional(&mut *tx)
         .await?;
         let existing: Option<String> =
-            sqlx::query_scalar("SELECT id FROM shipments WHERE tracking_number=?")
+            sqlx::query_scalar("SELECT id FROM shipments WHERE tracking_number=? COLLATE NOCASE")
                 .bind(&input.tracking.number)
                 .fetch_optional(&mut *tx)
                 .await?;
@@ -1005,7 +1038,7 @@ impl Store {
     ) -> Result<(), Error> {
         // BEGIN IMMEDIATE keeps the number check and following write atomic.
         let existing: Option<String> = sqlx::query_scalar(
-            "SELECT id FROM shipments WHERE tracking_number=? AND id<>? LIMIT 1",
+            "SELECT id FROM shipments WHERE tracking_number=? COLLATE NOCASE AND id<>? LIMIT 1",
         )
         .bind(number)
         .bind(id.to_string())
@@ -1644,15 +1677,11 @@ fn shipment_list_query(
         }
     }
     if let Some(value) = &filters.tracking_number {
-        let mut tracking = InputTracking {
-            number: value.clone(),
-            carrier: None,
-            recipient_url: None,
-        };
-        normalize_number(&mut tracking.number)?;
+        let mut number = value.clone();
+        normalize_number(&mut number, None)?;
         query
-            .push(" AND tracking_number=")
-            .push_bind(tracking.number);
+            .push(" AND tracking_number COLLATE NOCASE=")
+            .push_bind(number);
     }
     if let Some(value) = &filters.carrier {
         query

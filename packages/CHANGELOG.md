@@ -1,3 +1,8 @@
+## 0.8.34
+
+- Preserve case-sensitive Veho tracking references from merchant emails so
+  carrier links open the right shipment.
+
 ## 0.8.33
 
 - Feature an exception or an out-for-delivery package, then list the remaining

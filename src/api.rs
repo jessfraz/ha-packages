@@ -602,8 +602,13 @@ async fn save_package(
     let shipment = if let Some(saved) = store.replay_create(&input, &principal.actor, key).await? {
         saved
     } else {
-        crate::admission::bind_request(store, &principal.actor, &format!("create:{key}"), &input)
-            .await?;
+        let bound_tracking = crate::admission::bind_request(
+            store,
+            &principal.actor,
+            &format!("create:{key}"),
+            &input,
+        )
+        .await?;
         if let Some(saved) = store
             .preflight_create(&input, &principal.actor, key)
             .await?
@@ -620,6 +625,7 @@ async fn save_package(
                 {
                     return Ok(saved);
                 }
+                crate::admission::check_competing_spelling(store, &bound_tracking).await?;
                 let source_claim = crate::admission::claim_source(
                     store,
                     input.source.as_ref(),
@@ -632,7 +638,7 @@ async fn save_package(
                         .context()
                         .verify_tracking(
                             &tracking_claim,
-                            &input.tracking,
+                            &bound_tracking,
                             &request.log,
                             &request.request_id,
                         )
@@ -728,12 +734,25 @@ async fn shipment_update(
                 .as_ref()
                 .and_then(Option::as_ref)
                 .ok_or(crate::error::Error::TrackingRequired)?;
-            let changed = tracking.number != current.tracking.number
+            let same_label = tracking.number == current.tracking.number
+                || (crate::store::uppercase_label(tracking.carrier)
+                    && tracking
+                        .number
+                        .eq_ignore_ascii_case(&current.tracking.number));
+            let changed = !same_label
                 || tracking.carrier != Some(current.tracking.carrier)
                 || tracking.recipient_url != current.tracking.recipient_url
                 || (tracking.carrier == Some(crate::carrier::Carrier::SfExpress)
                     && current.sync.provider == ProviderId::EasyPost);
-            changed.then(|| tracking.clone())
+            if changed {
+                Some(tracking.clone())
+            } else {
+                // A form resubmits the carrier that auto-detection resolved.
+                // Keep its already verified wire spelling even if explicit
+                // admission for this carrier would format it differently.
+                input.tracking = Patch::default();
+                None
+            }
         }
     } else {
         None

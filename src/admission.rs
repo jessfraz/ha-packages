@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     carrier::Carrier,
-    models::{InputTracking, Source},
+    models::{CreateShipment, InputTracking, Source},
     shipping_api::{
         ShippingApi,
         error::Error as ProviderError,
@@ -115,9 +115,9 @@ pub(crate) async fn resume_tracking(
 ) -> Result<Option<RegistrationRoute>, HttpError> {
     let routes: Vec<(ProviderId, Option<String>)> = sqlx::query_as(
         "SELECT provider,requested_carrier FROM tracking_verifications
-         WHERE tracking_number=?
+         WHERE tracking_number COLLATE NOCASE=?1 AND tracking_number=?1
            AND (tracker IS NOT NULL OR failure IS NULL
-             OR json_extract(failure, '$.code') IS NOT ?
+             OR json_extract(failure, '$.code') IS NOT ?2
              OR json_extract(failure, '$.rejected') IS NOT 1)
          LIMIT 2",
     )
@@ -166,16 +166,14 @@ impl TrackingClaim {
 /// Reserve the canonical number across providers until the shipment write has
 /// committed. Keep provider verification records separate for reconciliation.
 pub async fn claim_tracking(store: &Store, number: &str) -> Result<TrackingClaim, HttpError> {
+    let number = number.to_ascii_uppercase();
     let token = Uuid::now_v7().to_string();
     let acquired = sqlx::query("INSERT INTO admission_tracking (tracking_number,lease_token,lease_until) VALUES (?,?,unixepoch()+?) ON CONFLICT(tracking_number) DO UPDATE SET lease_token=excluded.lease_token,lease_until=excluded.lease_until WHERE admission_tracking.lease_until<=unixepoch()")
-        .bind(number).bind(&token).bind(LEASE_SECONDS).execute(store.pool()).await.map_err(crate::error::Error::from)?.rows_affected();
+        .bind(&number).bind(&token).bind(LEASE_SECONDS).execute(store.pool()).await.map_err(crate::error::Error::from)?.rows_affected();
     if acquired == 0 {
         return Err(busy(LEASE_SECONDS));
     }
-    Ok(TrackingClaim {
-        number: number.into(),
-        token,
-    })
+    Ok(TrackingClaim { number, token })
 }
 
 pub async fn release_tracking(store: &Store, claim: TrackingClaim) -> Result<(), HttpError> {
@@ -250,23 +248,65 @@ fn busy(seconds: i64) -> HttpError {
     }.http(seconds)
 }
 
-/// Bind admission retries before any provider call, including unsuccessful ones.
+/// Bind both successful and unsuccessful admission attempts. A pre-upgrade
+/// request must reconcile the spelling it actually sent, even if its original
+/// caller supplied a mixed-case label. New bindings distinguish exact labels.
 pub async fn bind_request(
     store: &Store,
     actor: &str,
     key: &str,
-    input: &impl Serialize,
-) -> Result<(), HttpError> {
-    let fingerprint: String =
-        Sha256::digest(serde_json::to_vec(input).map_err(crate::error::Error::from)?)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
+    input: &CreateShipment,
+) -> Result<InputTracking, HttpError> {
+    fn fingerprint(input: &CreateShipment) -> Result<String, HttpError> {
+        Ok(
+            Sha256::digest(serde_json::to_vec(input).map_err(crate::error::Error::from)?)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect(),
+        )
+    }
+
+    let digest = fingerprint(input)?;
+    let binding = if crate::store::uppercase_label(input.tracking.carrier) {
+        digest.clone()
+    } else {
+        format!("label:{digest}")
+    };
     let saved: String = sqlx::query_scalar(
         "INSERT INTO admission_requests (actor_id,operation_key,fingerprint) VALUES (?,?,?) ON CONFLICT (actor_id,operation_key) DO UPDATE SET operation_key=excluded.operation_key RETURNING fingerprint",
-    ).bind(actor).bind(key).bind(&fingerprint).fetch_one(store.pool()).await.map_err(crate::error::Error::from)?;
-    if saved != fingerprint {
-        return Err(crate::error::Error::Conflict("This request key was already used for different input. Retry the original request or use a new key for the corrected input.".into()).into());
+    ).bind(actor).bind(key).bind(&binding).fetch_one(store.pool()).await.map_err(crate::error::Error::from)?;
+    if saved == binding || saved == digest {
+        return Ok(input.tracking.clone());
+    }
+    if !saved.starts_with("label:") {
+        let mut legacy = input.clone();
+        legacy.tracking.number.make_ascii_uppercase();
+        if saved == fingerprint(&legacy)? {
+            return Ok(legacy.tracking);
+        }
+    }
+    Err(crate::error::Error::Conflict("This request key was already used for different input. Retry the original request or use a new key for the corrected input.".into()).into())
+}
+
+/// Under the global number claim, a new create cannot abandon an uncertain
+/// registration by changing the wire spelling and choosing another request key.
+/// Corrections to a saved shipment use its separately verified PATCH path.
+pub(crate) async fn check_competing_spelling(
+    store: &Store,
+    tracking: &InputTracking,
+) -> Result<(), HttpError> {
+    let unresolved: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM tracking_verifications
+         WHERE tracking_number COLLATE NOCASE=?1 AND tracking_number<>?1
+           AND (tracker IS NOT NULL OR failure IS NULL OR json_extract(failure,'$.rejected') IS NOT 1
+                OR json_extract(failure,'$.code') IN ('registration_ambiguous','registration_expired')))",
+    ).bind(&tracking.number).fetch_one(store.pool()).await.map_err(crate::error::Error::from)?;
+    if unresolved {
+        return Err(Failure {
+            code: "tracking_verification_pending".into(),
+            message: "Another spelling of this label already has a provider registration or an uncertain attempt. Reconcile it with its original request and key. No provider was contacted and no shipment was saved.".into(),
+            rejected: false,
+        }.http(60));
     }
     Ok(())
 }
@@ -654,6 +694,114 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(count, 1);
+        server.close().await.unwrap();
+        store.close().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn mixed_case_retry_recovers_pre_upgrade_admission_with_its_original_provider_label() {
+        use crate::models::{CreateShipment, Direction, InputTracking, Shipment};
+        use sha2::{Digest, Sha256};
+
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::open(&directory.path().join("upgrade.sqlite3"))
+            .await
+            .unwrap();
+        let input = CreateShipment {
+            title: "Pending parcel".into(),
+            direction: Direction::Inbound,
+            tracking: InputTracking {
+                carrier: None,
+                number: "mIxED012345678".into(),
+                recipient_url: None,
+            },
+            merchant: None,
+            order_reference: None,
+            signature_required: None,
+            source: None,
+        };
+        // Persist exactly what pre-upgrade admission wrote on a timeout: the
+        // bound request digest, its wire label, and an uncertain provider write.
+        let mut legacy = input.clone();
+        legacy.tracking.number.make_ascii_uppercase();
+        let digest: String = Sha256::digest(serde_json::to_vec(&legacy).unwrap())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        sqlx::query("INSERT INTO admission_requests(actor_id,operation_key,fingerprint) VALUES ('owner','create:original',?)")
+            .bind(digest).execute(store.pool()).await.unwrap();
+        sqlx::query("INSERT INTO tracking_verifications(provider,tracking_number,attempts,next_attempt_at,failure) VALUES('easypost',?,1,unixepoch()+120,?)")
+            .bind(&legacy.tracking.number)
+            .bind(serde_json::to_string(&admission::Failure { code:"provider_timeout".into(), message:"Uncertain provider response".into(), rejected:false }).unwrap())
+            .execute(store.pool()).await.unwrap();
+        let provider = QueueFixture {
+            first: Default::default(),
+            calls: Default::default(),
+        };
+        let token = "synthetic-upgrade-owner-token-at-least32";
+        let context = crate::api::Context::new(store.clone(), token, None, None)
+            .with_provider(std::sync::Arc::new(provider.clone()));
+        let server =
+            crate::api::start("127.0.0.1:0".parse().unwrap(), std::sync::Arc::new(context))
+                .unwrap();
+        let endpoint = format!("http://{}/v1/packages", server.local_addr());
+        let client = reqwest::Client::new();
+        let send = |key, body: &CreateShipment| {
+            client
+                .post(&endpoint)
+                .bearer_auth(token)
+                .header("Idempotency-Key", key)
+                .json(body)
+                .send()
+        };
+        for (key, reason) in [
+            ("original", "provider_timeout"),
+            ("replacement", "tracking_verification_pending"),
+        ] {
+            let res = send(key, &input).await.unwrap();
+            assert_eq!(res.status(), reqwest::StatusCode::SERVICE_UNAVAILABLE);
+            #[derive(serde::Deserialize)]
+            struct Problem {
+                error_code: String,
+            }
+            assert_eq!(res.json::<Problem>().await.unwrap().error_code, reason);
+        }
+        assert_eq!(provider.calls.load(std::sync::atomic::Ordering::SeqCst), 0);
+        sqlx::query("UPDATE tracking_verifications SET next_attempt_at=0")
+            .execute(store.pool())
+            .await
+            .unwrap();
+        for _ in 0..2 {
+            let res = send("original", &input).await.unwrap();
+            assert_eq!(res.status(), reqwest::StatusCode::CREATED);
+            let saved: Shipment = res.json().await.unwrap();
+            assert_eq!(saved.tracking.number, legacy.tracking.number);
+            assert_eq!(
+                saved.sync.tracker_id.as_deref(),
+                Some("trk_existing_fixture")
+            );
+        }
+        assert_eq!(provider.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // A fresh exact-case operation must also fence every alternate spelling:
+        // not just a legacy, all-uppercase attempt.
+        let mut fresh = input.clone();
+        fresh.tracking.number = "aNew032145678".into();
+        *provider.first.lock().unwrap() = Some(crate::shipping_api::error::ErrorKind::Connection);
+        let res = send("new-mixed", &fresh).await.unwrap();
+        assert_eq!(res.status(), reqwest::StatusCode::SERVICE_UNAVAILABLE);
+        let calls = provider.calls.load(std::sync::atomic::Ordering::SeqCst);
+        for (key, alternate) in [
+            ("new-upper", "ANEW032145678"),
+            ("new-other-case", "anEW032145678"),
+        ] {
+            fresh.tracking.number = alternate.into();
+            let res = send(key, &fresh).await.unwrap();
+            assert_eq!(res.status(), reqwest::StatusCode::SERVICE_UNAVAILABLE);
+        }
+        assert_eq!(
+            provider.calls.load(std::sync::atomic::Ordering::SeqCst),
+            calls
+        );
         server.close().await.unwrap();
         store.close().await.unwrap();
     }

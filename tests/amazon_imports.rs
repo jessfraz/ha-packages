@@ -883,12 +883,13 @@ async fn import_identity_lookups_use_indexes_with_representative_saved_parcels()
         ));
     }
     let (source_key, target) = target.unwrap();
-    let tracking: Vec<QueryPlan> =
-        sqlx::query_as("EXPLAIN QUERY PLAN SELECT id FROM shipments WHERE tracking_number=?")
-            .bind(&target.tracking.number)
-            .fetch_all(f.store.pool())
-            .await
-            .unwrap();
+    let tracking: Vec<QueryPlan> = sqlx::query_as(
+        "EXPLAIN QUERY PLAN SELECT id FROM shipments WHERE tracking_number=? COLLATE NOCASE",
+    )
+    .bind(&target.tracking.number)
+    .fetch_all(f.store.pool())
+    .await
+    .unwrap();
     let mapping: Vec<QueryPlan> = sqlx::query_as("EXPLAIN QUERY PLAN SELECT shipment_id,tracking_number FROM amazon_parcels WHERE source_key=?")
         .bind(&source_key).fetch_all(f.store.pool()).await.unwrap();
     for row in &tracking {
