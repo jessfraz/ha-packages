@@ -10,10 +10,10 @@ dependencies = []
 dev = [
   "aiohasupervisor==0.11.0",
   "gazetteer-matcher==1.2.0",
-  "hassil==3.13.0",
-  "home-assistant-frontend==20261125.1",
-  "home-assistant-intents==2026.11.25",
-  "pytest-homeassistant==2026.11.3",
+  "hassil==3.13.1",
+  "home-assistant-frontend==20261125.5",
+  "home-assistant-intents==2026.12.1",
+  "pytest-homeassistant==2026.12.0",
   "ruff==0.17.6",
   "ty==0.0.114",
 ]

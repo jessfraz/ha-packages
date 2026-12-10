@@ -133,15 +133,17 @@ def _read_rows(
         .order_by(table.metadata_id, table.start_ts)
         .limit(_MAX_ROWS + 1)
     )
-    rows = tuple(
-        StoredRow(id_, metadata_id, start, created, tuple(values))
-        for id_, metadata_id, start, created, *values in session.execute(statement)
-    )
-    if len(rows) > _MAX_ROWS:
+    records = session.execute(statement).all()
+    if len(records) > _MAX_ROWS:
         raise MigrationError("Statistics exceed the migration review limit")
-    if any(row.start is None for row in rows):
-        raise MigrationError("Statistics have an invalid timestamp")
-    return rows
+    rows = []
+    for id_, metadata_id, start, created, *values in records:
+        if start is None:
+            raise MigrationError("Statistics have an invalid timestamp")
+        if metadata_id is None:
+            raise MigrationError("Statistics have missing metadata")
+        rows.append(StoredRow(id_, metadata_id, start, created, tuple(values)))
+    return tuple(rows)
 
 
 def _check_abort(aborted: threading.Event) -> None:
