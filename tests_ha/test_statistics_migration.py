@@ -115,7 +115,11 @@ def database_rows(recorder: Recorder) -> dict[str, dict[str, list[tuple]]]:
             for row in session.scalars(
                 select(table).order_by(table.start_ts, table.id)
             ):
-                grouped.setdefault(names[row.metadata_id], []).append(
+                metadata_id = row.metadata_id
+                assert metadata_id is not None
+                name = names[metadata_id]
+                assert name is not None
+                grouped.setdefault(name, []).append(
                     (
                         row.id,
                         row.created_ts,
@@ -154,12 +158,13 @@ async def migrate(
 
 def database_metadata(recorder: Recorder) -> dict[str, int]:
     with session_scope(session=recorder.get_session(), read_only=True) as session:
-        return {
-            name: id_
-            for name, id_ in session.execute(
-                select(StatisticsMeta.statistic_id, StatisticsMeta.id)
-            )
-        }
+        result = {}
+        for name, id_ in session.execute(
+            select(StatisticsMeta.statistic_id, StatisticsMeta.id)
+        ):
+            assert name is not None
+            result[name] = id_
+        return result
 
 
 async def test_native_merge_preserves_both_tables_and_destination_rows(
