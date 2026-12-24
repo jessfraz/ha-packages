@@ -11,11 +11,11 @@ dev = [
   "aiohasupervisor==0.11.0",
   "gazetteer-matcher==1.2.0",
   "hassil==3.13.1",
-  "home-assistant-frontend==20261125.6",
+  "home-assistant-frontend==20261125.7",
   "home-assistant-intents==2026.12.1",
-  "pytest-homeassistant==2026.12.2",
-  "ruff==0.17.7",
-  "ty==1.4.0",
+  "pytest-homeassistant==2026.12.3",
+  "ruff==0.17.8",
+  "ty==1.5.0",
 ]
 
 [tool.pytest.ini_options]
