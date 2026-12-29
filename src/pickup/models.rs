@@ -550,6 +550,40 @@ pub fn validate_window(ready: &str, close: &str) -> Result<()> {
     Ok(())
 }
 
+/// Recorder-safe projection: no addresses, contacts, barcodes or confirmations.
+#[derive(Clone, Deserialize, Serialize, JsonSchema)]
+pub struct PickupWindow {
+    pub id: Uuid,
+    pub carrier: PickupCarrier,
+    pub date: String,
+    pub ready_time: String,
+    pub close_time: String,
+    pub timezone: String,
+}
+#[derive(Clone, Deserialize, Serialize, JsonSchema)]
+pub struct PickupStatus {
+    pub scheduled: u32,
+    pub uncertain: u32,
+    pub windows: Vec<PickupWindow>,
+    pub windows_truncated: bool,
+}
+
+/// An explicit operator assertion after checking the carrier portal/support.
+/// This is not an automatic inference from an empty or unavailable API result.
+#[derive(Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReconcileRequest {
+    pub carrier_portal_checked: bool,
+    pub outcome: ReconcileOutcome,
+}
+#[derive(Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ReconcileOutcome {
+    Scheduled { confirmation: Confirmation },
+    NotScheduled,
+    Cancelled,
+}
+
 #[cfg(test)]
 mod tests {
     use crate::pickup::models::{PickupCarrier, normalize_tracking, parse_weight, validate_window};
@@ -584,38 +618,4 @@ mod tests {
         assert!(validate_window("17:00", "09:00").is_err());
         assert!(validate_window("09:00", "17:00").is_ok());
     }
-}
-
-/// Recorder-safe projection: no addresses, contacts, barcodes or confirmations.
-#[derive(Clone, Deserialize, Serialize, JsonSchema)]
-pub struct PickupWindow {
-    pub id: Uuid,
-    pub carrier: PickupCarrier,
-    pub date: String,
-    pub ready_time: String,
-    pub close_time: String,
-    pub timezone: String,
-}
-#[derive(Clone, Deserialize, Serialize, JsonSchema)]
-pub struct PickupStatus {
-    pub scheduled: u32,
-    pub uncertain: u32,
-    pub windows: Vec<PickupWindow>,
-    pub windows_truncated: bool,
-}
-
-/// An explicit operator assertion after checking the carrier portal/support.
-/// This is not an automatic inference from an empty or unavailable API result.
-#[derive(Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ReconcileRequest {
-    pub carrier_portal_checked: bool,
-    pub outcome: ReconcileOutcome,
-}
-#[derive(Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum ReconcileOutcome {
-    Scheduled { confirmation: Confirmation },
-    NotScheduled,
-    Cancelled,
 }
