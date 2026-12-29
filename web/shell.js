@@ -6,6 +6,7 @@ if (!(header instanceof HTMLElement) || !(footer instanceof HTMLElement)) {
   throw new Error("The app shell is unavailable.");
 }
 export const shell = mountAppShell({
+  viewBar: document.getElementById("directions"),
   name: "Packages",
   header,
   footer,
