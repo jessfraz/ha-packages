@@ -1,3 +1,9 @@
+## 0.8.35
+
+- Arrange direction tabs, shipment counts and search for narrow screens. Keep
+  pickups and the first shipment reachable without a horizontally scrolling
+  toolbar.
+
 ## 0.8.34
 
 - Preserve case-sensitive Veho tracking references from merchant emails so

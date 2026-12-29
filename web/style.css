@@ -684,7 +684,7 @@ dialog {
 }
 .pickup-review-facts dt { color: var(--muted); }
 .pickup-review-facts dd { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 500px) {
+@media (max-width: 650px) {
   main { padding-block-start: var(--space-3); }
   #directions { gap: var(--space-1); margin-bottom: var(--space-3); }
   .status-heading, .global-issues, .result-count { margin-bottom: var(--space-2); }
@@ -700,12 +700,16 @@ dialog {
   #summary .kit-status-count { font-size: 1.125rem; }
   #summary .kit-status-label { font-size: 0.9375rem; line-height: 1.25; }
   .toolbar { gap: var(--space-2); margin-bottom: var(--space-2); }
+  #search, .view-filter { min-width: 0; }
+  .view-filter select { min-width: 0; flex: 1; }
+}
+@media (max-width: 500px) {
   #directions a { flex: 1 0 auto; padding-inline: var(--space-1); }
   .address-locality.columns { grid-template-columns: 1fr 1fr; }
   .address-locality > :first-child { grid-column: 1 / -1; }
   #search { flex-basis: 100%; max-width: none; }
   .view-filter { flex: 1 1 max-content; min-width: 0; }
-  .view-filter select { field-sizing: content; flex: 1 0 auto; min-width: 0; }
+  .view-filter select { field-sizing: content; }
 }
 @media (max-width: 360px) {
   .view-filter { display: grid; gap: var(--space-1); }
@@ -793,3 +797,29 @@ header > .header-actions {
   gap: 0.5rem;
 }
 input:not([type="checkbox"]):not([type="radio"]), select { width: 100%; }
+
+#notice:empty { margin: 0; }
+.kit-view-bar #directions { gap: 2px; margin: 0; }
+@media (max-width: 500px) {
+  .kit-view-bar #directions a { flex: 1 1 auto; padding-inline: 2px; }
+  .kit-view-bar #add span { display: none; }
+  .kit-view-bar:has(#show-pickups:not([hidden])) #directions { flex-basis: 220px; }
+}
+@media (max-width: 336px) {
+  .kit-view-bar #directions:has(#show-pickups:not([hidden])) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 501px) and (max-width: 900px) {
+  #summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+    gap: 8px;
+    margin-bottom: var(--space-2);
+  }
+  #search, .view-filter { min-width: 0; }
+  .view-filter { gap: 6px; }
+  .view-filter select { min-width: 0; flex: 1; }
+}
+@media (max-height: 500px) {
+  #summary, .status-heading, .result-count { margin-bottom: 6px; }
+}
