@@ -188,7 +188,7 @@ timestamps. Its day starts at midnight in Home Assistant's configured timezone,
 including daylight-saving changes. The sensor stays unavailable while the app
 and integration versions differ. The dashboard's **Delivered today** filter
 uses the same window: `#view=delivered_today&direction=inbound`. The linkable
-**Tracking issues** card (`#view=tracking_issues`) matches the combined sync-error
+**Tracking issues** view (`#view=tracking_issues`) matches the combined sync-error
 count. Failed carrier setup remains visible until explicitly retried after
 configuration.
 
@@ -470,14 +470,18 @@ port and use the Home Assistant host address. All requests to that port
 require a bearer token. Keep it on a trusted network, or put TLS in front of
 it before remote access. Ingress port 8099 is internal to Home Assistant.
 
-The dashboard shows estimated delivery dates, actual delivery dates, and
-available carrier scan history. Status cards filter the list. Signature
-requirements can be recorded when known from a shipping notice; missing
+Open **Inbound** to switch directions or go to pickups. In Home Assistant,
+the magnifying glass opens search, status counts and more views. Clear the
+applied filter above the list to return to active packages. Shipments
+are grouped by status, with tracking problems and exceptions first.
+Open one for dates, carrier scans and tracking links.
+
+Signature requirements can be recorded when known from a shipping notice; missing
 carrier information remains unknown. EasyPost signature proof is shown
 separately from the requirement.
 
 Healthy installation checks and agent access appear below the shipment list.
-Installation moves above it when a check needs attention. The EasyPost row
+A shortcut appears above it if a check needs attention. The EasyPost row
 shows the last diagnostic result and its timestamp; it does not expire into a
 failure just because time passed.
 

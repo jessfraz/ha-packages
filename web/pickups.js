@@ -306,11 +306,14 @@ export function installPickups(
       const card = node("article", undefined, "pickup-card");
       const heading = node("div", undefined, "pickup-heading");
       const state = states[record.state] ?? { label: "Unknown", tone: "neutral" };
+      const date = record.confirmation?.pickup_date || record.offer?.date || record.plan.date;
       heading.append(
-        node("h3", carrierLabel(record.plan.carrier)),
+        node("h3", `${carrierLabel(record.plan.carrier)} · ${date ? reviewDate(date, record.plan.site.details.timezone) : "Next available date"}`),
         createStatusBadge(state.label, state.tone),
       );
       card.append(heading);
+      card.append(node("p", `${windowText(record.plan)} · ${record.plan.site.details.timezone}`));
+      card.append(node("p", addressText(record.plan.site), "muted"));
       card.append(
         node(
           "p",
@@ -319,14 +322,6 @@ export function installPickups(
             : `${record.plan.parcels.reduce((n, p) => n + p.count, 0)} prepaid parcels`,
         ),
       );
-      card.append(
-        node(
-          "p",
-          `${record.confirmation?.pickup_date || record.offer?.date || record.plan.date || "Next available date"} · ${windowText(record.plan)} · ${record.plan.site.details.timezone}`,
-          "muted",
-        ),
-      );
-      card.append(node("p", addressText(record.plan.site), "muted"));
       if (record.confirmation)
         card.append(node("p", `Confirmation: ${record.confirmation.number}`));
       if (record.offer)
