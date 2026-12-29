@@ -5,7 +5,7 @@ import { carrierLabel, carrierOptionLabel, createCarrierBadge, providerNames, tr
 import { installPickups } from "./pickups.js?v=__HA_APP_ASSET_ID__";
 import { installAmazonSettings } from "./amazon-settings.js?v=__HA_APP_ASSET_ID__";
 import { shell } from "./shell.js?v=__HA_APP_ASSET_ID__";
-import { createAppNavigation, createStatusBadge, createStatusFilterGroup, dismissOnBackdrop, isPlainNavigationClick, readVisiblePages, revealCurrentView, setButtonBusy, setNotice } from "./app-kit.js?v=__HA_KIT_ASSET_ID__";
+import { createAppNavigation, createSearchToggle, createViewMenu, setButtonIcon, createStatusBadge, createStatusFilterGroup, dismissOnBackdrop, isPlainNavigationClick, readVisiblePages, revealCurrentView, setButtonBusy, setNotice } from "./app-kit.js?v=__HA_KIT_ASSET_ID__";
 
 const byId = (id) => document.getElementById(id);
 const labels = {
@@ -97,6 +97,9 @@ function setInstallationSummary(label, tone) {
   const summary = byId("installation-summary");
   summary.textContent = label;
   summary.dataset.tone = tone;
+  const shortcut = byId("installation-attention");
+  shortcut.hidden = tone !== "warning" || !showInstallation;
+  shortcut.textContent = "Installation · " + label;
 }
 
 function updatePickupAction(action) {
@@ -175,12 +178,12 @@ function shipmentHeading(shipment) {
   return {merchant, title: /[^\s:]/.test(title) ? title : "Package"};
 }
 
-function shipmentBadges(shipment, className) {
+function shipmentBadges(shipment, className, group = null) {
   const badges = element("div", undefined, className);
   const direction = createStatusBadge(shipment.direction === "outbound" ? "Outbound" : "Inbound");
   direction.title = "Shipment direction";
-  badges.append(direction);
-  badges.append(statusBadge(shipment.status));
+  if (!group || activeDirection === "all") badges.append(direction);
+  if (!group || group === "attention") badges.append(statusBadge(shipment.status));
   if (shipment.sync.last_error) {
     const configuration = configurationIssue(shipment.sync);
     const retrying = !configuration && shipment.sync.next_attempt_at != null;
@@ -315,6 +318,20 @@ function updateNavigation() {
     else button.removeAttribute("aria-current");
   }
   revealCurrentView(byId("directions"));
+  const filtered = activeView !== "active" || Boolean(appliedSearch);
+  find?.setActive(filtered);
+  const reset = byId("reset-scope");
+  reset.hidden = !filtered;
+  const viewLabel = activeView === "tracking_issues" ? "Tracking issues · All directions"
+    : metricLabels[activeView] ?? byId("view").selectedOptions[0]?.text;
+  const criteria = [activeView !== "active" && viewLabel, appliedSearch && `“${appliedSearch}”`].filter(Boolean);
+  reset.textContent = criteria.join(" · ") + " ×";
+  reset.setAttribute("aria-label", "Clear filters: " + criteria.join(", "));
+  if (find) {
+    find.button.hidden = activePage === "pickups" || byId("directions").hidden;
+    settings.hidden = !showInstallation || activePage === "pickups";
+    for (const action of shortcuts) action.hidden = activePage === "pickups";
+  }
 }
 
 function selectPage(page) {
@@ -527,6 +544,7 @@ async function startConnection() {
 function setOwnerAccess(owner, reset = false) {
   if (showInstallation === owner && !reset) return;
   showInstallation = owner;
+  settings.hidden = !owner || activePage === "pickups";
   amazonSettings.setAccess(owner, reset);
   pickups.setAccess(owner, reset);
   byId("show-pickups").hidden = !pickups.available();
@@ -586,6 +604,7 @@ async function refreshInstallation(generation, signal) {
 
 function selectShipmentView(view) {
   setView(view);
+  find?.setOpen(false);
   if (view === "tracking_issues") {
     activeDirection = "all";
     appliedSearch = "";
@@ -594,6 +613,88 @@ function selectShipmentView(view) {
   saveListRoute();
   updateNavigation();
   void guarded(() => load())();
+}
+
+// Keep search and all the counts together. A collapsed search must still
+// explain a scoped result and offer a one-tap way back to active packages.
+function showSettings() {
+  const target = byId("installation").querySelector("summary");
+  target.focus({preventScroll: true});
+  target.scrollIntoView({block: "start"});
+}
+byId("installation-attention").addEventListener("click", () => {
+  byId("installation").open = true;
+  showSettings();
+});
+const settings = element("button", "Settings");
+const shortcuts = [];
+let find;
+if (shell.header.classList.contains("kit-view-bar")) {
+  setButtonIcon(byId("add"), "add", "Add package");
+  setButtonIcon(byId("schedule-pickup"), "add", "Schedule pickup");
+  find = createSearchToggle(byId("package-tools"), byId("query"), "Search and filter packages");
+  byId("schedule-pickup").before(find.button);
+  for (const [id, title] of [
+    ["active", "Active"], ["out_for_delivery", "Out for delivery"],
+    ["in_transit", "In transit"], ["delivered_today", "Delivered today"],
+    ["tracking_issues", "Tracking issues"], ["archived", "Archived"],
+  ]) {
+    const button = element("button", title);
+    button.type = "button";
+    button.addEventListener("click", () => selectShipmentView(id));
+    shortcuts.push(button);
+  }
+  shortcuts.push(byId("refresh"));
+  settings.type = "button";
+  settings.addEventListener("click", showSettings);
+  createViewMenu(byId("directions"), {actions: [...shortcuts, settings]});
+}
+byId("reset-scope").addEventListener("click", () => {
+  appliedSearch = byId("query").value = "";
+  selectShipmentView("active");
+  (find?.button ?? byId("query")).focus({preventScroll: true});
+});
+
+const groups = {
+  attention: "Needs attention",
+  out_for_delivery: labels.out_for_delivery,
+  available_for_pickup: labels.available_for_pickup,
+  in_transit: labels.in_transit,
+  expected: labels.expected,
+  pre_transit: labels.pre_transit,
+  unknown: "Status unknown",
+  delivered: labels.delivered,
+  cancelled: labels.cancelled,
+};
+
+function groupFor(shipment) {
+  if (shipment.sync.last_error || shipmentTones[shipment.status] === "danger" ||
+      (!manuallyCompleted(shipment) && shipment.sync.registration_state === "rejected"))
+    return "attention";
+  return Object.hasOwn(groups, shipment.status) ? shipment.status : "unknown";
+}
+
+// Reconcile linked rows in place on polls and when adding another cursor.
+// Keep the server's ETA order inside each section and a single heading per
+// status, even when a later page contains a higher-priority delivery.
+function arrangeShipments(list, rows) {
+  const headings = new Map([...list.querySelectorAll("[data-heading]")].map(h => [h.dataset.heading, h]));
+  const sections = new Map(Object.keys(groups).map(key => [key, []]));
+  for (const row of rows) sections.get(row.dataset.group).push(row);
+  let position = 0;
+  function place(node) {
+    const current = list.children.item(position++);
+    if (node !== current) list.insertBefore(node, current);
+  }
+  for (const [key, items] of sections) {
+    if (!items.length) continue;
+    const heading = headings.get(key) ?? element("h2", groups[key], "kit-group-heading");
+    heading.dataset.heading = key;
+    heading.id = `shipment-group-${key}`;
+    place(heading);
+    items.forEach(place);
+  }
+  while (list.children.length > position) list.lastElementChild.remove();
 }
 
 const shipmentFilters = createStatusFilterGroup(byId("summary"), {
@@ -631,7 +732,7 @@ async function load(append = false) {
     query.set("sort", ["delivered", "delivered_today"].includes(view) ? "delivered" : "expected");
     if (view === "active") query.set("active", "true");
     if (view === "delivered") query.set("status", "delivered");
-    if (view === "out_for_delivery") query.set("status", "out_for_delivery");
+    if (view === "in_transit" || view === "out_for_delivery") query.set("status", view);
     if (view === "exceptions") query.set("exceptions", "true");
     if (view === "tracking_issues") query.set("tracking_issues", "true");
     if (search) query.set("search", search);
@@ -700,21 +801,12 @@ async function load(append = false) {
     const ownedFocus = list.contains(focused);
     const existing = new Map([...list.querySelectorAll("[data-shipment-id]")].map(row => [row.dataset.shipmentId, row]));
     list.querySelector(".empty")?.remove();
-    const retained = new Set();
-    let position = append ? existing.size : 0;
-    // Only promote a shipment from this result's first page. Loading more
-    // preserves both the lead and the reader's position.
-    const lead = !append && ["active", "out_for_delivery", "exceptions", "tracking_issues", "all"].includes(view)
-      ? page.items.find(shipment => shipment.sync.last_error || shipmentTones[shipment.status] === "danger")
-        ?? page.items.find(shipment => shipment.status === "out_for_delivery")
-      : null;
-    const rows = lead ? [lead, ...visible.items.filter(item => item.id !== lead.id)] : visible.items;
-    for (const shipment of rows) {
-      if (retained.has(shipment.id)) continue;
-      retained.add(shipment.id);
+    const rows = append ? new Map(existing) : new Map();
+    for (const shipment of visible.items) {
+      if (rows.has(shipment.id)) continue;
       let row = existing.get(shipment.id);
       if (!row) {
-        row = element("a", undefined, "shipment kit-status-row kit-record-row");
+        row = element("a", undefined, "shipment kit-ledger-row");
         row.dataset.shipmentId = shipment.id;
         nextFocus ??= row;
       }
@@ -726,34 +818,27 @@ async function load(append = false) {
         else params.delete("section");
         return params;
       });
-      const featured = append ? row.classList.contains("kit-lead") : shipment === lead;
-      row.classList.toggle("kit-lead", featured);
-      row.classList.toggle("kit-ledger-row", !featured);
-      row.dataset.tone = shipmentTones[shipment.status] ?? "neutral";
-      const copy = element("div", undefined, "kit-row-copy");
+      const group = groupFor(shipment);
+      row.dataset.group = group;
+      row.setAttribute("aria-describedby", `shipment-group-${group}`);
+      const copy = element("div", undefined, "shipment-copy");
       const {merchant, title} = shipmentHeading(shipment);
       if (merchant) copy.append(element("span", merchant, "shipment-merchant"));
-      copy.append(element("h2", title, featured ? "kit-lead-title" : undefined));
+      copy.append(element("h3", title));
       const delivery = deliveryDescription(shipment, new Date(), deliveryTimeZone, view === "delivered_today");
       const date = element("span", delivery.summary, "shipment-date");
       date.classList.toggle("reported", delivery.reported);
       const deliveryLine = element("p", undefined, "shipment-delivery");
       deliveryLine.append(createCarrierBadge(shipment.tracking?.carrier), date);
       copy.append(deliveryLine);
-      const badges = shipmentBadges(shipment, "shipment-badges kit-row-status");
-      row.replaceChildren(copy, badges);
-      if (!append || !existing.has(shipment.id)) {
-        const current = list.children.item(position++);
-        if (row !== current) list.insertBefore(row, current);
-      }
+      const badges = shipmentBadges(shipment, "shipment-badges", group);
+      row.replaceChildren(copy);
+      if (badges.childElementCount) row.append(badges);
+      rows.set(shipment.id, row);
     }
-    if (!append) {
-      for (const [id, row] of existing) {
-        if (!retained.has(id)) row.remove();
-      }
-    }
+    arrangeShipments(list, rows.values());
     if (ownedFocus && document.activeElement !== focused)
-      (focused.isConnected ? focused : list.querySelector(".shipment") ?? byId("view")).focus({preventScroll: true});
+      (focused.isConnected ? focused : list.querySelector(".shipment") ?? find?.button ?? byId("view")).focus({preventScroll: true});
     if (!list.children.length) {
       const empty = element("div", undefined, "empty");
       const messages = {
@@ -769,6 +854,7 @@ async function load(append = false) {
           ? ["Nothing delivered today.", "Deliveries appear here when the carrier reports a delivery or you confirm one."]
           : ["Connect Home Assistant", "Packages uses its timezone to look up deliveries for today."],
         out_for_delivery: ["Nothing out for delivery.", "Packages appear here when the carrier starts the delivery run."],
+        in_transit: ["Nothing in transit.", "Packages appear here once the carrier reports movement."],
         exceptions: ["No delivery exceptions.", "Carrier-reported exceptions and returns appear here."],
         tracking_issues: ["No tracking issues.", "Tracking errors appear here. New registrations in progress are not errors."],
         all: [
@@ -806,7 +892,7 @@ async function load(append = false) {
     const noun = count === 1 && !visible.nextPage ? "package" : "packages";
     const descriptions = {
       active: `active ${noun}`, delivered: `delivered ${noun}`, archived: `archived ${noun}`,
-      out_for_delivery: `${noun} out for delivery`, delivered_today: `${noun} delivered today`,
+      in_transit: `${noun} in transit`, out_for_delivery: `${noun} out for delivery`, delivered_today: `${noun} delivered today`,
       exceptions: `${noun} with delivery exceptions`, tracking_issues: `${noun} with tracking issues`,
     };
     byId("result-count").textContent = view === "delivered_today" && !deliveryDay
@@ -821,7 +907,7 @@ async function load(append = false) {
     if (generation === listGeneration) {
       more.disabled = false;
       if (focusMore && [document.body, more].includes(document.activeElement)) {
-        (nextFocus ?? (more.hidden ? byId("view") : more)).focus({preventScroll: true});
+        (nextFocus ?? (more.hidden ? find?.button ?? byId("view") : more)).focus();
       }
       byId("refresh").disabled = false;
       byId("refresh").textContent = "Refresh";
@@ -867,7 +953,7 @@ function renderInstallation(report) {
     ? `Last covering backup: ${new Date(report.last_backup * 1000).toLocaleString()}.`
     : "";
   setInstallationSummary(
-    attention ? `${attention} need attention` : "Checks passed",
+    attention ? `${attention} check${attention === 1 ? " needs" : "s need"} attention` : "Checks passed",
     attention ? "warning" : "neutral",
   );
   const installation = byId("installation");
@@ -1289,7 +1375,7 @@ async function show(id, preserveView = false, section = route().get("section")) 
   if (generation !== detailGeneration) return null;
   if (preserveView && byId("override-form").elements.namedItem("reason").value.trim()) return generation;
   const view = preserveView && selected?.id === id ? {
-    scroll: byId("detail").scrollTop,
+    scroll: byId("detail-body").scrollTop,
     status: byId("override-form").elements.namedItem("status").value,
     pickupSetup: !byId("pickup-setup").hidden,
     disclosures: [...byId("detail").querySelectorAll("details[id]")].map(node => [node.id, node.open]),
@@ -1432,7 +1518,6 @@ async function show(id, preserveView = false, section = route().get("section")) 
     actions.append(node);
     return node;
   };
-  button("Edit", () => openEditor(shipment));
   if (shipment.tracking && !shipment.archived)
     button("Refresh tracking", () => mutate("refresh", "POST"));
   if (!shipment.archived && shipment.direction === "inbound" &&
@@ -1474,13 +1559,14 @@ async function show(id, preserveView = false, section = route().get("section")) 
   byId("more-events").hidden = true;
   byId("more-events").disabled = false;
   if (!byId("detail").open) byId("detail").showModal();
+  if (!preserveView) byId("detail-body").scrollTop = 0;
   await loadEvents();
   if (view && currentDetail(id, generation)) {
     for (const [sectionId, open] of view.disclosures) {
       if (byId(sectionId)) byId(sectionId).open = open;
     }
     byId("override-form").elements.namedItem("status").value = view.status;
-    byId("detail").scrollTop = view.scroll;
+    byId("detail-body").scrollTop = view.scroll;
   }
   return generation;
 }
@@ -1579,12 +1665,19 @@ async function mutate(path, method, body) {
   }
 }
 
+byId("detail-edit").addEventListener("click", () => {
+  if (!selected) return;
+  userNavigation();
+  openEditor(selected);
+});
 byId("add").addEventListener("click", () => { userNavigation(); openEditor(); });
 byId("search").addEventListener(
   "submit",
   guarded(() => {
     appliedSearch = byId("query").value.trim();
+    find?.setOpen(false);
     saveListRoute();
+    updateNavigation();
     return load();
   }),
 );
@@ -1592,6 +1685,7 @@ byId("query").addEventListener("input", guarded(() => {
   if (byId("query").value.trim() || !appliedSearch) return;
   appliedSearch = "";
   saveListRoute();
+  updateNavigation();
   return load();
 }));
 byId("view").addEventListener(

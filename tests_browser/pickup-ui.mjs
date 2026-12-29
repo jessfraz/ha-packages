@@ -61,12 +61,15 @@ try {
   async function checkShipmentLayout() {
     const bounds = await firstShipment.evaluate(row => {
       const box = selector => row.querySelector(selector).getBoundingClientRect();
-      const merchant = box(".shipment-merchant"), title = box("h2"), carrier = box(".carrier-badge"), eta = box(".shipment-date");
-      return {merchantEnds: merchant.bottom, titleStarts: title.top, titleEnds: title.bottom,
+      const merchant = box(".shipment-merchant"), title = box("h3"), carrier = box(".carrier-badge"), eta = box(".shipment-date");
+      return {titleRight: title.right, carrierLeft: carrier.left, merchantEnds: merchant.bottom, titleStarts: title.top, titleEnds: title.bottom,
         carrierStarts: carrier.top, carrierEnds: carrier.right, etaStarts: eta.left, etaTop: eta.top, carrierBottom: carrier.bottom};
     });
     expect(bounds.merchantEnds).toBeLessThanOrEqual(bounds.titleStarts);
-    expect(bounds.carrierStarts, "Carrier is below the product title").toBeGreaterThanOrEqual(bounds.titleEnds);
+    if (page.viewportSize().width >= 760)
+      expect(bounds.carrierLeft, "Carrier is beside the title on wide screens").toBeGreaterThanOrEqual(bounds.titleRight);
+    else
+      expect(bounds.carrierStarts, "Carrier is below the product title on phones").toBeGreaterThanOrEqual(bounds.titleEnds);
     expect(bounds.carrierEnds).toBeLessThanOrEqual(bounds.etaStarts);
     expect(bounds.etaTop).toBeLessThan(bounds.carrierBottom);
   }
@@ -104,11 +107,12 @@ try {
   await page.goBack();
   await expect(page.locator("#detail")).toBeHidden();
   const delivered = cards.filter({has: page.getByRole("heading", {name: "Delivered parcel", exact: true})});
-  const deliveredBadge = delivered.getByText("Delivered", {exact: true});
-  await expect(deliveredBadge).toHaveAttribute("data-tone", "neutral");
+  await expect(delivered).toHaveAccessibleDescription("Delivered");
+  await expect(delivered.getByText("Delivered", {exact: true})).toHaveCount(0);
   await page.locator("#summary").getByRole("button", {name: /active/i}).click();
-  const directionTag = card => card.locator(".kit-row-status").getByText(/^(Inbound|Outbound)$/);
-  await expect(directionTag(cards.first())).toHaveText(["Inbound"]);
+  const directionTag = card => card.locator(".shipment-badges").getByText(/^(Inbound|Outbound)$/);
+  await expect(page.locator('#directions [aria-current]')).toHaveText("Inbound");
+  await expect(directionTag(cards.first())).toHaveCount(0);
   async function style(locator, property) {
     let value;
     await expect.poll(async () => {
@@ -118,15 +122,13 @@ try {
     return value;
   }
   const badgeColor = badge => style(badge, "background-color");
-  const quietStatus = firstShipment.getByText("Awaiting pickup", {exact: true});
-  const directionFill = await badgeColor(quietStatus);
+  await expect(firstShipment).toHaveAccessibleDescription("Awaiting pickup");
+  const quietStatus = page.locator("#list h2").filter({hasText: /^Awaiting pickup$/});
+  const directionFill = await badgeColor(page.locator("#summary [aria-pressed=true]"));
   const neutralInk = await style(quietStatus, "color");
   const paper = await badgeColor(firstShipment);
   expect(directionFill).not.toBe(paper);
   expect(directionFill).not.toBe("rgba(0, 0, 0, 0)");
-  await expect(directionTag(firstShipment)).toHaveCSS("background-color", directionFill);
-  await expect(directionTag(firstShipment)).toHaveCSS("color", neutralInk);
-  await expect(directionTag(firstShipment)).toHaveCSS("border-top-style", "none");
   async function expectCarrier(badge) {
     await expect(badge).toHaveCSS("background-color", paper);
     await expect(badge).toHaveCSS("color", neutralInk);
@@ -136,24 +138,17 @@ try {
   const uspsEdge = await expectCarrier(usps);
   expect(await expectCarrier(swiftx)).not.toBe(uspsEdge);
 
-  const transit = imported.getByText("In transit", {exact: true});
-  const delivery = untitledMerchant.getByText("Out for delivery", {exact: true});
+  const headings = page.locator("#list h2");
+  await expect(headings).toHaveText(["Needs attention", "Out for delivery", "In transit", "Awaiting pickup"]);
+  await expect(imported).toHaveAccessibleDescription("In transit");
+  await expect(untitledMerchant).toHaveAccessibleDescription("Out for delivery");
+  await expect(markerOnly).toHaveAccessibleDescription("Needs attention");
+  await expect(cards.first().getByRole("heading", {name: "Package", exact: true})).toBeVisible();
   const exception = markerOnly.getByText("Delivery exception", {exact: true});
-  const lead = page.locator("#list .shipment.kit-lead");
-  await expect(lead).toHaveCount(1);
-  await expect(lead.getByRole("heading", {name: "Package", exact: true})).toBeVisible();
-  await expect(cards.first()).toHaveAttribute("data-shipment-id", await lead.getAttribute("data-shipment-id"));
-
-  await expect(transit).toHaveCSS("background-color", directionFill);
-  await expect(transit).toHaveCSS("color", neutralInk);
-  await expect(delivery).toHaveAttribute("data-tone", "warning");
   await expect(exception).toHaveAttribute("data-tone", "danger");
-  const pillFills = await Promise.all([transit, delivery, exception].map(badgeColor));
-  expect(new Set(pillFills).size, "Delivery day and exceptions have distinct emphasis").toBe(3);
-  const rails = await Promise.all([firstShipment, imported, untitledMerchant, markerOnly].map(
-    card => style(card, "border-inline-start-color"),
-  ));
-  expect(new Set(rails).size, "Shipment status remains visible on each card edge").toBe(4);
+  const inks = await Promise.all([0, 1, 2].map(index => style(headings.nth(index), "color")));
+  expect(new Set(inks).size, "Today, exceptions and routine movement have distinct emphasis").toBe(3);
+  await expect(headings.nth(2)).toHaveCSS("color", neutralInk);
   for (const card of [imported, untitledMerchant]) {
     const date = card.locator(".shipment-date");
     await expect(date).toHaveText(/^Expected /);
@@ -168,7 +163,6 @@ try {
   expect(exceptionInk).not.toBe(neutralInk);
   await expect(metric(/exceptions/i)).toHaveText("1");
   await expect(metric(/exceptions/i)).toHaveCSS("color", exceptionInk);
-  await expect(page.locator("#summary [aria-pressed=true]")).toHaveCSS("background-color", directionFill);
   const destinations = directions.getByRole("link");
   await expect(destinations).toHaveText(["All", "Inbound", "Outbound", "Pickups"]);
   const originalViewport = page.viewportSize();
@@ -181,13 +175,13 @@ try {
     const {available, text} = await picker.evaluate(select => {
       const style = getComputedStyle(select);
       const measure = document.createElement("canvas").getContext("2d");
-      measure.font = style.font;
+      measure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       return {
         available: select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
         text: measure.measureText(select.selectedOptions[0].label).width,
       };
     });
-    expect(available, "Selected view is readable without opening the picker").toBeGreaterThanOrEqual(Math.ceil(text));
+    expect(available, "Selected view is readable without opening the picker: " + name).toBeGreaterThanOrEqual(Math.ceil(text));
     for (const control of [picker, page.getByRole("button", {name: "Refresh package list"})]) {
       const box = await control.boundingBox();
       expect(box.width).toBeGreaterThanOrEqual(44);
@@ -231,8 +225,15 @@ try {
   await expect(page.locator("#schedule-pickup")).toBeHidden();
   await expect(page.locator("#tracking-issues")).toHaveText("1 tracking issue · All directions");
   await expect(page.locator("#view option:not(:disabled)")).toHaveText([
-    "Delivered today", "All unarchived", "Archived", "Tracking issues · All directions",
+    "In transit", "Delivered today", "All unarchived", "Archived", "Tracking issues",
   ]);
+  await page.getByRole("combobox", {name: "More views"}).selectOption("in_transit");
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toHaveAccessibleDescription("In transit");
+  await expect(page.locator("#reset-scope")).toBeVisible();
+  await page.locator("#reset-scope").click();
+  await expect(activeFilter).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#reset-scope")).toBeHidden();
   await page.getByRole("combobox", {name: "More views"}).selectOption("delivered_today");
   await expect(page.locator("#result-count")).toHaveText("Delivery count unavailable");
   await activeFilter.click();
@@ -241,8 +242,9 @@ try {
   await expect(page.locator("#result-count")).toHaveText("1 active package matching your search");
   const searchResult = page.locator("#list .shipment");
   await expect(searchResult).toHaveAttribute("href", /shipment=/);
-  await expect(directionTag(searchResult)).toBeVisible();
-  await expect(lead).toHaveCount(0);
+  await expect(directionTag(searchResult)).toHaveCount(0);
+  await expect(headings).toHaveText(["Awaiting pickup"]);
+  await expect(page.locator("#reset-scope")).toContainText("Tpageone1");
   await expect(searchResult).not.toContainText("TESTPAGEONE123");
   await expect(searchResult).not.toContainText("order-page-one");
   await searchResult.press("Enter");
@@ -296,7 +298,9 @@ try {
   await page.goBack();
   await expect(issue).toBeFocused();
   await directions.getByRole("link", {name: "Outbound"}).click();
-  await expect(directionTag(cards.filter({hasText: "Carrier review"}))).toHaveText(["Outbound"]);
+  await expect(page.locator('#directions [aria-current]')).toHaveText("Outbound");
+  await expect(cards.filter({hasText: "Carrier review"})).toBeVisible();
+  await expect(directionTag(cards.filter({hasText: "Carrier review"}))).toHaveCount(0);
   await expect(metric(/exceptions/i)).toHaveText("0");
   await expect(metric(/exceptions/i)).toHaveCSS("color", neutralInk);
   await page.getByRole("link", {name: "Inbound", exact: true}).click();
@@ -331,14 +335,14 @@ try {
   await page.locator("#more").click();
   await expect(page.locator("#list .shipment")).toHaveCount(2);
   const second = page.locator("#list .shipment").nth(1);
-  const secondTitle = await second.locator("h2").innerText();
+  const secondTitle = await second.locator("h3").innerText();
   await second.focus();
   const retained = await second.elementHandle();
   const readsBeforeRefresh = packageReads;
   await page.clock.fastForward(31_000);
   await expect.poll(() => packageReads).toBeGreaterThan(readsBeforeRefresh);
   await expect(page.locator("#list")).toHaveAttribute("aria-busy", "false");
-  await expect(second.locator("h2")).toHaveText(secondTitle);
+  await expect(second.locator("h3")).toHaveText(secondTitle);
   expect(await retained.evaluate(row => row === document.activeElement)).toBe(true);
   await retained.dispose();
   await page.unroute("**/v1/packages?**", paginate);

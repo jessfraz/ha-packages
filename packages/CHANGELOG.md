@@ -1,3 +1,8 @@
+## 0.8.36
+
+- Show the merchant, item and arrival together. Keep tracking problems and
+  pickup actions visible without a dashboard of counters.
+
 ## 0.8.35
 
 - Arrange direction tabs, shipment counts and search for narrow screens. Keep

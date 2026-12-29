@@ -22,7 +22,7 @@
           </svg>
       </span>
       <button id="schedule-pickup" type="button" hidden>Schedule pickup</button>
-      <button id="add" aria-label="Add package">Add<span>&nbsp;package</span></button>
+      <button id="add" hidden aria-label="Add package">Add<span>&nbsp;package</span></button>
     </header>
     <main>
       <h1 class="sr-only">Packages</h1>
@@ -46,46 +46,51 @@
         ><button>Connect</button>
       </form>
       <nav id="directions" class="view-switch" aria-label="Packages" hidden>
-        <a href="#direction=all" data-direction="all">All</a>
+        <a href="#direction=all" data-direction="all" data-title="All packages">All</a>
         <a href="#direction=inbound" data-direction="inbound" aria-current="page">Inbound</a>
         <a href="#direction=outbound" data-direction="outbound">Outbound</a>
         <a id="show-pickups" href="#page=pickups" hidden>Pickups</a>
       </nav>
       <section id="dashboard" hidden>
-        <h2 class="status-heading">Shipment status</h2>
-        <div id="summary" class="summary kit-summary-panel"></div>
+        <button id="installation-attention" class="quiet global-issues" type="button" aria-controls="installation" hidden></button>
         <button id="tracking-issues" class="quiet global-issues" type="button" hidden></button>
-        <div class="toolbar">
-          <form id="search" role="search" aria-label="Package search">
-            <label class="sr-only" for="query">Search title, merchant, order, or tracking number</label>
-            <input
-              id="query"
-              type="search"
-              placeholder="Search packages" maxlength="500"
-            >
-            <button type="submit" aria-label="Search" title="Search">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
-                <circle cx="10.75" cy="10.75" r="5.75"/><path d="m15 15 4 4"/>
-              </svg>
+        <div id="package-tools">
+          <h2 class="sr-only">Shipment status</h2>
+          <div id="summary" class="summary kit-summary-panel"></div>
+          <div class="toolbar">
+            <form id="search" role="search" aria-label="Package search">
+              <label class="sr-only" for="query">Search title, merchant, order, or tracking number</label>
+              <input
+                id="query"
+                type="search"
+                placeholder="Search packages" maxlength="500"
+              >
+              <button type="submit" aria-label="Search" title="Search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+                  <circle cx="10.75" cy="10.75" r="5.75"/><path d="m15 15 4 4"/>
+                </svg>
+              </button>
+            </form>
+            <label class="view-filter" for="view"
+              >More views
+              <select id="view">
+                <option value="" disabled selected>Choose a view</option>
+                <option value="in_transit">In transit</option>
+                <option value="delivered_today">Delivered today</option>
+                <option value="all">All unarchived</option>
+                <option value="archived">Archived</option>
+                <option value="tracking_issues">Tracking issues</option>
+              </select>
+            </label>
+            <button id="refresh" class="quiet" aria-label="Refresh package list">
+              Refresh
             </button>
-          </form>
-          <label class="view-filter" for="view"
-            >More views
-            <select id="view">
-              <option value="" disabled selected>Choose a view</option>
-              <option value="delivered_today">Delivered today</option>
-              <option value="all">All unarchived</option>
-              <option value="archived">Archived</option>
-              <option value="tracking_issues">Tracking issues · All directions</option>
-            </select>
-          </label>
-          <button id="refresh" class="quiet" aria-label="Refresh package list">
-            Refresh
-          </button>
+          </div>
         </div>
+        <button id="reset-scope" type="button" class="quiet" hidden></button>
         <p id="view-note" class="view-note muted" role="status" hidden></p>
-        <p id="result-count" class="muted result-count" role="status"></p>
         <div id="list" class="packages kit-ledger"></div>
+        <p id="result-count" class="muted result-count" role="status"></p>
         <button id="more" hidden>Load more</button>
         <p id="health" class="muted" hidden></p>
         <div id="management">
@@ -520,12 +525,9 @@
         </div>
       </form>
     </dialog>
-    <dialog id="detail" aria-labelledby="detail-title">
+    <dialog id="detail" class="dialog-panel" aria-labelledby="detail-title">
       <div class="dialog-heading">
-        <div class="shipment-heading">
-          <p id="detail-merchant" class="shipment-merchant" hidden></p>
-          <h2 id="detail-title"></h2>
-        </div>
+        <button type="button" class="quiet" id="detail-edit">Edit</button>
         <button
           type="button"
           class="quiet"
@@ -535,46 +537,52 @@
           ×
         </button>
       </div>
-      <div id="detail-content"></div>
-      <section id="history" class="tracking-history" aria-labelledby="tracking-history-title">
-        <h3 id="tracking-history-title">Tracking history</h3>
-        <p id="carrier-history-note" class="muted"></p>
-        <ol id="carrier-events" class="kit-activity-feed"></ol>
-      </section>
-      <div id="actions" class="actions"></div>
-      <p id="pickup-setup" class="muted" role="status" hidden></p>
-      <details id="correction" class="kit-disclosure">
-        <summary>Correct package status</summary>
-      <form id="override-form">
-        <label
-          >Status<select name="status" required>
-            <option value="" selected disabled>Choose a status</option>
-            <option value="delivered">Delivered</option>
-            <option value="in_transit">In transit</option>
-            <option value="out_for_delivery">Out for delivery</option>
-            <option value="available_for_pickup">Available for pickup</option>
-            <option value="failure">Delivery exception</option>
-            <option value="return_to_sender">Return to sender</option>
-            <option value="cancelled">Cancelled</option>
-            <option value="expected">Awaiting pickup</option>
-          </select></label
-        ><label
-          >Reason<input
-            name="reason"
-            required
-            maxlength="1000"
-            placeholder="e.g. Physically received"
-          ></label
-        ><button>Save correction</button>
-      </form>
-      </details>
-      <details id="activity" class="kit-disclosure">
-      <summary>Record activity</summary>
-      <ol id="events" class="kit-activity-feed"></ol>
-      <button id="more-events" hidden>More history</button>
-      </details>
-      <div id="sources"></div>
-      <p id="detail-error" role="alert"></p>
+      <div class="dialog-body" id="detail-body">
+        <div class="shipment-heading">
+          <p id="detail-merchant" class="shipment-merchant" hidden></p>
+          <h2 id="detail-title"></h2>
+        </div>
+        <div id="detail-content"></div>
+        <div id="actions" class="actions"></div>
+        <p id="pickup-setup" class="muted" role="status" hidden></p>
+        <section id="history" class="tracking-history" aria-labelledby="tracking-history-title">
+          <h3 id="tracking-history-title">Tracking history</h3>
+          <p id="carrier-history-note" class="muted"></p>
+          <ol id="carrier-events" class="kit-activity-feed"></ol>
+        </section>
+        <details id="correction" class="kit-disclosure">
+          <summary>Correct package status</summary>
+        <form id="override-form">
+          <label
+            >Status<select name="status" required>
+              <option value="" selected disabled>Choose a status</option>
+              <option value="delivered">Delivered</option>
+              <option value="in_transit">In transit</option>
+              <option value="out_for_delivery">Out for delivery</option>
+              <option value="available_for_pickup">Available for pickup</option>
+              <option value="failure">Delivery exception</option>
+              <option value="return_to_sender">Return to sender</option>
+              <option value="cancelled">Cancelled</option>
+              <option value="expected">Awaiting pickup</option>
+            </select></label
+          ><label
+            >Reason<input
+              name="reason"
+              required
+              maxlength="1000"
+              placeholder="e.g. Physically received"
+            ></label
+          ><button>Save correction</button>
+        </form>
+        </details>
+        <details id="activity" class="kit-disclosure">
+        <summary>Record activity</summary>
+        <ol id="events" class="kit-activity-feed"></ol>
+        <button id="more-events" hidden>More history</button>
+        </details>
+        <div id="sources"></div>
+        <p id="detail-error" role="alert"></p>
+      </div>
     </dialog>
   </body>
 </html>
