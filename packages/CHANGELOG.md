@@ -1,3 +1,8 @@
+## 0.8.37
+
+- Keep the package and its latest scans together on wider screens. Narrow
+  screens keep the same controls and correction draft.
+
 ## 0.8.36
 
 - Show the merchant, item and arrival together. Keep tracking problems and

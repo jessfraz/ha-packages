@@ -513,6 +513,11 @@ dialog {
   margin-top: 32px;
 }
 #detail { max-width: 800px; }
+#detail-body { container-type: inline-size; }
+@container (min-width: 36em) {
+  .shipment-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shipment-overview .tracking-history { margin-block-start: var(--space-4); }
+}
 #detail-edit { color: var(--accent); padding-inline: 0; background: none; border: none; }
 #detail-title { font-size: 1.3rem; margin: 0; line-height: 1.3; letter-spacing: -0.02em; }
 .shipment-heading { margin-top: var(--space-4); }
