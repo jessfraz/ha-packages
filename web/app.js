@@ -1226,6 +1226,15 @@ function scheduleRefresh() {
   }, 30_000);
 }
 
+// Stacking the history can move a focused correction below the scrollport.
+const detailBody = byId("detail-body");
+new ResizeObserver(() => {
+  const field = document.activeElement;
+  if (field && detailBody.contains(field)) {
+    field.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}).observe(detailBody);
+
 function closeDetail(updateUrl = true) {
   if (updateUrl) writeRoute({ shipment: null, edit: null, section: null }, false, true);
   detailGeneration += 1;

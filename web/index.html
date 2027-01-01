@@ -538,18 +538,22 @@
         </button>
       </div>
       <div class="dialog-body" id="detail-body">
-        <div class="shipment-heading">
-          <p id="detail-merchant" class="shipment-merchant" hidden></p>
-          <h2 id="detail-title"></h2>
+        <div class="kit-overview shipment-overview">
+          <div>
+            <div class="shipment-heading">
+              <p id="detail-merchant" class="shipment-merchant" hidden></p>
+              <h2 id="detail-title"></h2>
+            </div>
+            <div id="detail-content"></div>
+            <div id="actions" class="actions"></div>
+            <p id="pickup-setup" class="muted" role="status" hidden></p>
+          </div>
+          <section id="history" class="tracking-history" aria-labelledby="tracking-history-title">
+            <h3 id="tracking-history-title">Tracking history</h3>
+            <p id="carrier-history-note" class="muted"></p>
+            <ol id="carrier-events" class="kit-activity-feed"></ol>
+          </section>
         </div>
-        <div id="detail-content"></div>
-        <div id="actions" class="actions"></div>
-        <p id="pickup-setup" class="muted" role="status" hidden></p>
-        <section id="history" class="tracking-history" aria-labelledby="tracking-history-title">
-          <h3 id="tracking-history-title">Tracking history</h3>
-          <p id="carrier-history-note" class="muted"></p>
-          <ol id="carrier-events" class="kit-activity-feed"></ol>
-        </section>
         <details id="correction" class="kit-disclosure">
           <summary>Correct package status</summary>
         <form id="override-form">

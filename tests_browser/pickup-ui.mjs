@@ -259,7 +259,25 @@ try {
   const correctionStatus = correction.getByRole("combobox", {name: "Status"});
   await expect(correctionStatus).toHaveValue("");
   await expect(correctionStatus).toHaveAttribute("required", "");
-  await correction.getByLabel("Reason").fill("Fixture correction");
+  const reason = correction.getByLabel("Reason");
+  await page.setViewportSize({width: 669, height: 867});
+  await reason.fill("Fixture correction");
+  const history = page.locator("#history");
+  const facts = page.locator("#detail-content");
+  const sideBySide = async () => {
+    const left = await facts.boundingBox();
+    const right = await history.boundingBox();
+    return left.x + left.width <= right.x;
+  };
+  await expect.poll(sideBySide).toBe(true);
+  await page.setViewportSize({width: 382, height: 580});
+  await expect.poll(sideBySide).toBe(false);
+  await expect(reason).toBeFocused();
+  await expect(reason).toBeInViewport({ratio: 0.99});
+  await expect(reason).toHaveValue("Fixture correction");
+  await page.setViewportSize({width: 1280, height: 800});
+  await expect.poll(sideBySide).toBe(true);
+  await page.setViewportSize(originalViewport);
   await correction.getByRole("button", {name: "Save correction"}).click();
   await expect(correctionStatus).toBeFocused();
   await correction.getByLabel("Reason").fill("");
